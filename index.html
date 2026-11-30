@@ -13882,7 +13882,8 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 </script>
 <!--OV:FIN-->
 
-<!--GV:INICIO GV_V15-->
+
+<!--GV:INICIO GV_V17-->
 <style id="gvStyle">
 /* 🏆 Planificación Ranking Vol Galaxia */
 .gv-t{min-width:760px;}
@@ -13968,7 +13969,13 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
   var STILL = ["29814","29815","29816","30840","30842","30843","31600","31601","31602","32489","32492"];
   var NABS = ["30648","30642","691","30973","30979","30481","30791","30477","1483","31073","31074","25978","25979","25980","25981","1413","1416","1418","11522","1422","14624","14625","24118","27325","29802","16371","16372","26422","22256","58089","29799","58090","32710","29814","29816","29815","30478","30974","14638","32489","30663","30793","32317"];   // códigos de NABS TOP (lista de Anahí, 14/11/2026)
   var GJ = null;   // gv.json: venta por día de STILL / NABS TOP / AGUA / RED BULL por promotor (para −7 y −14)
-  var M = null, HL = null, mEstado = "", plan = {}, planFecha = null, planEstado = "", orden = "planilla", sub = "avance";
+  var M = null, HL = null, mEstado = "", plan = {}, planFecha = null, planEstado = "", orden = "planilla", sub = "avance", mesSel = "";
+  var MESES_N = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+  function mesActual(){ return hoyArg().slice(0, 7); }
+  function mesNombre(m){ return MESES_N[+m.slice(5, 7) - 1] + " " + m.slice(0, 4); }
+  function mesPasado(){ return !!mesSel && mesSel !== mesActual(); }
+  function mesesDisp(){ var o = {}; ((GJ && GJ.fechas) || []).forEach(function(f){ var m = f.slice(0, 7); if(m >= "2026-11") o[m] = 1; }); o[mesActual()] = 1; return Object.keys(o).sort(); }
+  function diasMes(m){ return ((GJ && GJ.fechas) || []).filter(function(f){ return f.slice(0, 7) === m; }).length; }
   var prod = {};
   try{ prod = JSON.parse(localStorage.getItem("gvProd") || "{}") || {}; }catch(e){ prod = {}; }
 
@@ -14016,7 +14023,9 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
   }
   var VR = null;   // {pv: {still, nabs, agua, rb}}, top vendidos por categoría
   function armarVr(){
-    if(!M || VR) return;
+    if(VR) return;
+    if(GJ && GJ.m){ VR = {pv: GJ.m, top: GJ.top || {}}; return; }
+    if(!M) return;
     VR = {pv: {}, top: {}};
     var L = M.L, sS = {}, sN = {};
     STILL.forEach(function(c){ sS[c] = 1; }); NABS.forEach(function(c){ sN[c] = 1; });
@@ -14058,6 +14067,7 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
   }
   function dias(){ var m = (M && M.meta) || {}; return {t: m.diasTrans || 0, m: m.diasMes || 0}; }
   function fila(pv, o){
+    if(mesPasado()) return filaMes(pv, o);
     var D = dias(), r = {pv: pv, c: {}};
     CAT.forEach(function(c, i){
       var obj = o[i + 1], x = {obj: obj, real: null, tend: null, nec: null};
@@ -14066,7 +14076,7 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
         if(p){ x.real = p.real; x.tend = p.tend; x.nec = p.nec; x.mr = p.mr; x.v7 = p.v7; x.v14 = p.v14; }
       } else if(c.k === "nabs" && !NABS.length){
         x.falta = true;
-      } else if(M){
+      } else if(VR){
         x.real = ((VR.pv[pv] || {})[c.k]) || 0;
         if(D.t > 0){ x.tend = x.real / D.t * D.m; x.mr = x.real / D.t; }
         x.v7 = gjVis(pv, c.k, 7); x.v14 = gjVis(pv, c.k, 14);
@@ -14093,6 +14103,18 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
     return t;
   }
   function promedio(f){ var s = 0, k = 0; CAT.forEach(function(c){ var p = f.c[c.k].pt; if(p != null){ s += Math.min(p, 2); k++; } }); return k ? s / k : null; }
+  // Mes cerrado (por ej. noviembre visto en diciembre): todo sale de la venta por día guardada en gv.json
+  function filaMes(pv, o){
+    var r = {pv: pv, c: {}}, n = diasMes(mesSel), t = [0, 0, 0, 0, 0, 0], p = (GJ && GJ.d && GJ.d[pv]) || {};
+    Object.keys(p).forEach(function(f){ if(f.slice(0, 7) === mesSel) for(var i = 0; i < 6; i++) t[i] += p[f][i] || 0; });
+    CAT.forEach(function(c, i){
+      var obj = o[i + 1], real = t[GJI[c.k]] || 0;
+      var x = {obj: obj, real: real, tend: real, nec: null, mr: n ? real / n : null, v7: null, v14: null};
+      x.av = obj ? real / obj : null; x.pt = x.av;
+      r.c[c.k] = x;
+    });
+    return r;
+  }
   function armarFilas(){
     armarVr();
     var bloques = [];
@@ -14242,17 +14264,20 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
     CTX = "sup";
   }
   function renderEn(el){
-    if(!M && mEstado !== "error"){ el.innerHTML = '<div class="bk-empty">⏳ Cargando la venta del mes…</div>'; return; }
+    if(!M && mEstado !== "error" && !(GJ && (GJ.m || mesPasado()))){ el.innerHTML = '<div class="bk-empty">⏳ Cargando la venta del mes…</div>'; return; }
     var F = armarFilas(), D = dias(), meta = (M && M.meta) || {};
     var h = '<div class="bk-title">🏆 Planificación Ranking Vol Galaxia <small>objetivos noviembre–diciembre 2026 · HL</small></div>' +
+      (mesPasado() ? '<div class="bk-dias">📁 Mes cerrado: <b>' + mesNombre(mesSel) + '</b> · ' + diasMes(mesSel) + ' días con venta · todas las categorías de la base de ventas guardada</div><div style="display:none">' : '') +
       '<div class="bk-dias">Día hábil <b>' + (D.t || "—") + "</b> de <b>" + (D.m || "—") + "</b> · CVZA y UNG del PAS" + (pasInforme() ? " al " + e(pasInforme()) : "") +
-      " · STILL, NABS TOP, AGUA y RED BULL de la venta del archivo VR" + (meta.ultimoAct ? " al " + e(meta.ultimoAct) : "") + "</div>" +
+      (GJ && GJ.m ? " · STILL, NABS TOP, AGUA y RED BULL de la base de ventas" + (GJ.ultimo ? " al " + e(GJ.ultimo) : "") : " · STILL, NABS TOP, AGUA y RED BULL de la venta del archivo VR" + (meta.ultimoAct ? " al " + e(meta.ultimoAct) : "")) + "</div>" +
+      (mesPasado() ? '</div>' : '') +
       '<div class="pill-row bk-sub"><div class="pill' + (sub === "avance" ? " active" : "") + '" onclick="gvSub(\'avance\')">📈 Avance</div>' +
       '<div class="pill' + (sub === "plan" ? " active" : "") + '" onclick="gvSub(\'plan\')">✏️ Planificar hoy</div>' +
       '<div class="pill' + (sub === "cierre" ? " active" : "") + '" onclick="gvSub(\'cierre\')">📋 Cierre</div></div>';
-    if(mEstado === "error") h += '<div class="bk-plan-note">⚠️ No pude leer la venta del mes del archivo VR: STILL, AGUA y RED BULL quedan sin real.</div>';
+    if(mEstado === "error" && !(GJ && GJ.m)) h += '<div class="bk-plan-note">⚠️ No pude leer la venta del mes del archivo VR: STILL, AGUA y RED BULL quedan sin real.</div>';
     if(sub === "avance"){
-      h += '<div class="pill-row bk-sub gv-orden"><span class="bk-dim">Orden:</span><div class="pill' + (orden === "planilla" ? " active" : "") + '" onclick="gvOrden(\'planilla\')">Por supervisor</div><div class="pill' + (orden === "ranking" ? " active" : "") + '" onclick="gvOrden(\'ranking\')">🏆 Ranking</div></div>' +
+      h += '<div class="pill-row bk-sub gv-orden"><span class="bk-dim">Mes:</span>' + mesesDisp().map(function(m){ var act = (mesSel || mesActual()) === m; return '<div class="pill' + (act ? " active" : "") + '" onclick="gvMes(\'' + m + '\')">' + (m === mesActual() ? "📅 " : "📁 ") + mesNombre(m) + '</div>'; }).join("") + '</div>' +
+        '<div class="pill-row bk-sub gv-orden"><span class="bk-dim">Orden:</span><div class="pill' + (orden === "planilla" ? " active" : "") + '" onclick="gvOrden(\'planilla\')">Por supervisor</div><div class="pill' + (orden === "ranking" ? " active" : "") + '" onclick="gvOrden(\'ranking\')">🏆 Ranking</div></div>' +
         '<div class="bk-plan-note">En cada casillero: <b>% de tendencia</b> (cómo cerraría el mes a este ritmo ÷ objetivo) y abajo real / objetivo en HL, más la media real (MR, lo que vende por día) y la media necesaria (MN, lo que necesita vender por día para llegar). También se ve −7 y −14: lo que vendió en la visita de hace 7 y 14 días (CVZA y UNG del PAS; el resto, de la base de preventa del archivo VR, con el mismo criterio). Rojo hasta 65%, amarillo hasta 95%, verde arriba de 95%. "Prom." = promedio de las tendencias (cada una con tope 200%).</div>' +
         tablaAvance(F);
     } else if(sub === "cierre"){
@@ -14362,8 +14387,9 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
     if(!hay) h += '<div class="bk-plan-note">⚠️ Ese día no se cargó planificación en esta pestaña: se ve solo lo vendido.</div>';
     return h + h2;
   }
-  window.gvSub = function(s){ sub = s; if(s === "plan") cargarPlan(); render(); };
+  window.gvSub = function(s){ sub = s; if(s !== "avance") mesSel = ""; if(s === "plan") cargarPlan(); render(); };
   window.gvOrden = function(o){ orden = o; render(); };
+  window.gvMes = function(m){ mesSel = (m === mesActual()) ? "" : m; if(mesPasado()) sub = "avance"; render(); };
 
   function bajar(url, ok, ko){
     var urls = [url, "https://distribuidorazuppa.github.io/RUTACCC/" + url], i = 0;
@@ -14377,7 +14403,7 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
     mEstado = "cargando";
     bajar("mmaa.json", function(j){ M = j; VR = null; mEstado = "ok"; render(); }, function(){ mEstado = "error"; render(); });
     bajar("hl.json", function(j){ HL = j; render(); }, function(){});
-    bajar("gv.json", function(j){ GJ = j; render(); }, function(){});
+    bajar("gv.json", function(j){ GJ = j; VR = null; render(); }, function(){});
   }
 
   var orig = window.supSetView;
