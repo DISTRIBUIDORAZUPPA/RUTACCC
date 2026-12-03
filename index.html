@@ -13884,7 +13884,8 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 
 
 
-<!--GV:INICIO GV_V17-->
+
+<!--GV:INICIO GV_V18-->
 <style id="gvStyle">
 /* 🏆 Planificación Ranking Vol Galaxia */
 .gv-t{min-width:760px;}
@@ -14025,7 +14026,20 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
   var VR = null;   // {pv: {still, nabs, agua, rb}}, top vendidos por categoría
   function armarVr(){
     if(VR) return;
-    if(GJ && GJ.m){ VR = {pv: GJ.m, top: GJ.top || {}}; return; }
+    // STILL / NABS TOP / AGUA / RED BULL del mes en curso: de la venta por día (gv.json), que ya está en el mes nuevo
+    if(GJ && GJ.d){
+      var ma = mesActual(), pvs = {};
+      Object.keys(GJ.d).forEach(function(pv){ var o = {still: 0, nabs: 0, agua: 0, rb: 0}, hay = false;
+        Object.keys(GJ.d[pv]).forEach(function(f){ if(f.slice(0, 7) !== ma) return; var v = GJ.d[pv][f]; o.still += v[1] || 0; o.nabs += v[3] || 0; o.agua += v[4] || 0; o.rb += v[5] || 0; hay = true; });
+        if(hay) pvs[pv] = o; });
+      var topM = {};
+      if(M && !GJ.top){ var VRb = VR; armarVrMmaa(); topM = VR ? VR.top : {}; VR = VRb; }
+      VR = {pv: pvs, top: GJ.top || topM};
+      return;
+    }
+    armarVrMmaa();
+  }
+  function armarVrMmaa(){
     if(!M) return;
     VR = {pv: {}, top: {}};
     var L = M.L, sS = {}, sN = {};
@@ -14066,7 +14080,16 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
     var p = GJ.d[pv]; if(!p) return 0;
     var r = p[fechaVisita(dd)]; return r ? (r[GJI[k]] || 0) : 0;
   }
-  function dias(){ var m = (M && M.meta) || {}; return {t: m.diasTrans || 0, m: m.diasMes || 0}; }
+  function dias(){
+    // días hábiles del mes en curso: del VR del tablero (VR_DATA), si ya está en este mes; si no, de mmaa.json; si no, días con venta
+    var ma = mesActual();
+    try{ var pr = (typeof VR_DATA !== "undefined" && VR_DATA.periodo) || null;
+      if(pr && pr.hoy && pr.hoy.slice(6, 10) + "-" + pr.hoy.slice(3, 5) === ma) return {t: pr.transcurridos || 0, m: pr.dias_laborales || 0}; }catch(x){}
+    var m = (M && M.meta) || {};
+    if(m.mesAct && MESES_N[+ma.slice(5, 7) - 1].toUpperCase() + " " + ma.slice(0, 4) === String(m.mesAct).toUpperCase()) return {t: m.diasTrans || 0, m: m.diasMes || 0};
+    var n = diasMes(ma), hoy = hoyArg(); n = ((GJ && GJ.fechas) || []).filter(function(f){ return f.slice(0, 7) === ma && f <= hoy; }).length;
+    return {t: n, m: m.diasMes || 24};
+  }
   function fila(pv, o){
     if(mesPasado()) return filaMes(pv, o);
     var D = dias(), r = {pv: pv, c: {}};
