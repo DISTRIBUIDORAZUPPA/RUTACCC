@@ -13885,7 +13885,8 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 
 
 
-<!--GV:INICIO GV_V18-->
+
+<!--GV:INICIO GV_V20-->
 <style id="gvStyle">
 /* 🏆 Planificación Ranking Vol Galaxia */
 .gv-t{min-width:760px;}
@@ -13941,6 +13942,14 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 .bk-table.gv-plan.gv-big td.bk-td-plan > b{font-family:var(--sans)!important;font-size:1.3rem!important;font-weight:900!important;}
 .bk-table.gv-plan.gv-big .gv-bul{font-family:var(--sans)!important;font-size:.92rem!important;font-weight:800!important;}
 .bk-table.gv-plan.gv-big tr.bk-emp .gv-nec,.bk-table.gv-plan.gv-big tr.bk-emp small.gv-vis,.bk-table.gv-plan.gv-big tr.bk-emp .gv-bul{color:#e7dfcf!important;}
+
+.gv-cli-btn{cursor:pointer;}
+.gv-cli-btn:hover{text-decoration:underline;}
+.gv-cli-det>td{background:#fff;padding:8px 10px!important;}
+.gv-cli-box{max-height:420px;overflow:auto;text-align:left;}
+.gv-cli-t{font-size:13px;width:100%;}
+.gv-cli-t td,.gv-cli-t th{padding:4px 8px;text-align:right;white-space:nowrap;}
+.gv-cli-t td:first-child,.gv-cli-t th:first-child{text-align:left;white-space:normal;}
 </style>
 <script id="gvPatch">
 /* ===== 🏆 Planificación Ranking Vol Galaxia (GV_V1) — Supervisores › Resultados =====
@@ -14369,6 +14378,24 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
     ciePlan[f] = m; render();
   }
   window.gvCieDia = function(v){ cieDia = v; cargarCiePlan(v); render(); };
+  var GC = null, gcEstado = "", cieAbierto = "";
+  function detalleCli(pv, fr){
+    var cols = CAT.length + 1;
+    if(!GC){ if(!gcEstado){ gcEstado = "cargando"; bajar("gvc.json", function(j){ GC = j; gcEstado = "ok"; render(); }, function(){ gcEstado = "error"; render(); }); }
+      return '<tr class="gv-cli-det"><td colspan="' + cols + '"><div class="bk-empty">' + (gcEstado === "error" ? "No pude cargar la venta por cliente." : "⏳ Cargando clientes…") + "</div></td></tr>"; }
+    var L = ((GC.d || {})[fr] || {})[pv] || [];
+    if(!L.length) return '<tr class="gv-cli-det"><td colspan="' + cols + '"><div class="bk-empty">Sin venta por cliente para el ' + e(diaTxt(fr)) + ".</div></td></tr>";
+    L = L.slice().sort(function(a, b){ var ta = 0, tb = 0; for(var i = 2; i < 8; i++){ ta += a[i]; tb += b[i]; } return tb - ta; });
+    var tot = [0, 0, 0, 0, 0, 0];
+    var h = '<tr class="gv-cli-det"><td colspan="' + cols + '"><div class="gv-cli-box"><div class="bk-dim">🧾 ' + e(pv) + " · venta del " + e(diaTxt(fr)) + " por cliente (HL) · " + L.length + " clientes</div>" +
+      '<table class="bk-table gv-cli-t"><thead><tr><th>Cliente</th>' + CAT.map(function(c){ return "<th>" + c.n + "</th>"; }).join("") + "</tr></thead><tbody>";
+    L.forEach(function(r){
+      h += "<tr><td>" + e(r[0]) + " · " + e(r[1]) + "</td>" + CAT.map(function(c){ var v = r[2 + GJI[c.k]] || 0; tot[GJI[c.k]] += v; return "<td>" + (v ? n1(v) : '<span class="bk-dim">—</span>') + "</td>"; }).join("") + "</tr>";
+    });
+    h += '<tr class="bk-tot"><td>Total</td>' + CAT.map(function(c){ return "<td>" + n1(tot[GJI[c.k]]) + "</td>"; }).join("") + "</tr></tbody></table></div></td></tr>";
+    return h;
+  }
+  window.gvCieCli = function(pv){ cieAbierto = (cieAbierto === pv) ? "" : pv; render(); };
   function vistaCierre(F){
     if(!GJ) return '<div class="bk-empty">⏳ Cargando la venta por día…</div>';
     var ds = diasCierre();
@@ -14402,7 +14429,8 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
       var pvs = b.filas.map(function(f){ return f.pv; });
       b.filas.forEach(function(f){
         todos.push(f.pv);
-        h2 += '<tr><td class="bk-name">' + foto(f.pv) + e(f.pv) + "</td>" + CAT.map(function(c){ var v = (P[c.ind] || {})[f.pv]; if(v != null) hay = true; return celda(v, real(f.pv, c.k)); }).join("") + "</tr>";
+        h2 += '<tr><td class="bk-name gv-cli-btn" onclick="gvCieCli(\'' + e(f.pv) + '\')" title="Ver clientes">' + foto(f.pv) + e(f.pv) + ' <small class="bk-dim">' + (cieAbierto === f.pv ? '▾' : '▸') + '</small></td>' + CAT.map(function(c){ var v = (P[c.ind] || {})[f.pv]; if(v != null) hay = true; return celda(v, real(f.pv, c.k)); }).join("") + "</tr>";
+        if(cieAbierto === f.pv) h2 += detalleCli(f.pv, fr);
       });
       h2 += filaTot("Total " + SUPN[b.s], pvs, "bk-tot");
     });
