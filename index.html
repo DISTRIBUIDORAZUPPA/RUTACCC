@@ -14473,5 +14473,59 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 })();
 </script>
 <!--GV:FIN-->
+<!--VZ:INICIO VZ_V1-->
+<style id="vzStyle">
+.vz-btn{float:right;cursor:pointer;font-family:var(--mono);font-size:.62rem;font-weight:800;padding:4px 10px;border-radius:10px;background:#f1ece2;color:var(--ink);user-select:none;}
+.vz-btn:hover{background:#e6dfd0;}
+#vrSupContent.vd-zoom .vd-panel{padding:20px 24px;}
+#vrSupContent.vd-zoom .vd-panel-t{font-size:2rem;margin-bottom:16px;}
+#vrSupContent.vd-zoom .vd-panel-t small{font-size:.95rem;}
+#vrSupContent.vd-zoom .vd-pil{grid-template-columns:1fr;gap:18px;}
+#vrSupContent.vd-zoom .vd-pil-c{padding:18px 22px;gap:14px;}
+#vrSupContent.vd-zoom .vd-name{font-size:2.2rem;}
+#vrSupContent.vd-zoom .vd-grp{font-size:1rem;}
+#vrSupContent.vd-zoom .vd-gauge{width:220px;height:auto;}
+#vrSupContent.vd-zoom .vd-av-t{height:18px;border-radius:9px;}
+#vrSupContent.vd-zoom .vd-av-t span{border-radius:9px;}
+#vrSupContent.vd-zoom .vd-av-t i{width:3px;top:-6px;bottom:-6px;}
+#vrSupContent.vd-zoom .vd-av-l{font-size:1rem;margin-top:6px;}
+#vrSupContent.vd-zoom .vd-ind{gap:14px;}
+#vrSupContent.vd-zoom .vd-ind-c{padding:12px 16px;border-left-width:6px;}
+#vrSupContent.vd-zoom .vd-ind-c small{font-size:.95rem;}
+#vrSupContent.vd-zoom .vd-ind-c b{font-size:3rem;}
+#vrSupContent.vd-zoom .vd-ind-c span{font-size:1.05rem;}
+#vrSupContent.vd-zoom .vd-vt{font-size:1.35rem;}
+#vrSupContent.vd-zoom .vd-vt th{font-size:.85rem;padding:8px 8px;}
+#vrSupContent.vd-zoom .vd-vt td{padding:12px 8px;}
+#vrSupContent.vd-zoom .vd-vt td.vd-vn{font-size:1.45rem;}
+#vrSupContent.vd-zoom .vd-mini{width:90px;height:11px;border-radius:6px;}
+#vrSupContent.vd-zoom .vd-chip{padding:4px 10px;border-radius:10px;}
+#vrSupContent.vd-zoom .vd-vt-w .vd-vt{min-width:900px;}
+@media print{.vz-btn{display:none;}}
+
+</style>
+<script id="vzPatch">
+(function(){
+  var KEY = "vdZoom";
+  function on(){ try{ return localStorage.getItem(KEY) === "1"; }catch(x){ return false; } }
+  function aplicar(){
+    var el = document.getElementById("vrSupContent"); if(!el) return;
+    el.classList.toggle("vd-zoom", on());
+    Array.prototype.forEach.call(el.querySelectorAll(".vd-panel-t"), function(t){
+      var b = t.querySelector(".vz-btn");
+      if(!b){ b = document.createElement("span"); b.className = "vz-btn"; b.onclick = function(){ try{ localStorage.setItem(KEY, on() ? "0" : "1"); }catch(x){} aplicar(); }; t.appendChild(b); }
+      b.textContent = on() ? "🔎 Tamaño normal" : "🔍 Agrandar para presentación";
+    });
+  }
+  function enganchar(){
+    var el = document.getElementById("vrSupContent"); if(!el){ setTimeout(enganchar, 800); return; }
+    new MutationObserver(function(){ if(!el.querySelector(".vd-panel-t .vz-btn") && el.querySelector(".vd-panel-t")) aplicar(); }).observe(el, {childList: true, subtree: true});
+    aplicar();
+  }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", enganchar); else enganchar();
+})();
+
+</script>
+<!--VZ:FIN-->
 </body>
 </html>
