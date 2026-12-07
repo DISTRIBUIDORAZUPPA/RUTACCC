@@ -14527,5 +14527,45 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 
 </script>
 <!--VZ:FIN-->
+<!--SMZ:INICIO SMZ_V1-->
+<script id="smzPatch">
+(function(){
+  // Sensibilización: totales por supervisor (Guillen / Sans) tomados SIEMPRE de la tabla MESONES
+  // de arriba de la hoja SENSIBILIZACION MESONES (TOTAL CERVEZA y TOTAL UNG), no de la suma de promotores.
+  var SM = null, CAMPOS = ["obj", "objAnt", "cierreAnt", "prom3m", "acum3m", "ve", "tendencia"], over = null;
+  function rer(){ try{ if(typeof sensRenderPanels === "function") sensRenderPanels(); }catch(e){} }
+  function buscar(lista){
+    if(!SM || typeof SENSIBILIZACION_DATA === "undefined") return null;
+    var P = SENSIBILIZACION_DATA.pilares || {};
+    for(var k in P){ if(!SM[k]) continue; for(var i = 0; i < 2; i++){ var s = ["guillen", "sans"][i]; if(P[k][s] === lista && SM[k][s]) return SM[k][s]; } }
+    return null;
+  }
+  if(typeof sensSupervisorTotales === "function"){
+    var o1 = sensSupervisorTotales;
+    window.sensSupervisorTotales = function(lista){
+      var t = o1.apply(this, arguments), m = buscar(lista);
+      if(m) CAMPOS.forEach(function(f){ if(m[f] != null) t[f] = m[f]; });
+      return t;
+    };
+  }
+  if(typeof sensSupTotalFoot_ === "function" && typeof sensTotalFila_ === "function"){
+    var o2 = sensSupTotalFoot_, o3 = sensTotalFila_;
+    window.sensSupTotalFoot_ = function(pilarKey, supKey){
+      over = (SM && SM[pilarKey] && SM[pilarKey][supKey]) || null;
+      try{ return o2.apply(this, arguments); } finally { over = null; }
+    };
+    window.sensTotalFila_ = function(t){
+      if(over){
+        ["objAnt", "cierreAnt", "prom3m", "acum3m", "ve"].forEach(function(f){ if(over[f] != null) t[f] = over[f]; });
+        if(over.tendencia != null){ t.tendSum = over.tendencia; t.tendPeso = 1; }
+      }
+      return o3.apply(this, arguments);
+    };
+  }
+  fetch("sensm.json?v=" + Date.now(), {cache: "no-store"}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if(j){ SM = j; rer(); } }).catch(function(){});
+})();
+
+</script>
+<!--SMZ:FIN-->
 </body>
 </html>
