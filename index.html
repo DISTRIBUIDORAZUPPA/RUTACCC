@@ -13981,7 +13981,8 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 
 </script>
 <!--SMZ:FIN-->
-<!--GV:INICIO GV_V21-->
+
+<!--GV:INICIO GV_V22-->
 <style id="gvStyle">
 /* 🏆 Planificación Ranking Vol Galaxia */
 .gv-t{min-width:760px;}
@@ -14045,6 +14046,9 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 .gv-cli-t{font-size:13px;width:100%;}
 .gv-cli-t td,.gv-cli-t th{padding:4px 8px;text-align:right;white-space:nowrap;}
 .gv-cli-t td:first-child,.gv-cli-t th:first-child{text-align:left;white-space:normal;}
+
+.gvm-sep{width:1px;align-self:stretch;background:#d8cfc0;margin:0 2px;}
+.ccc-dot.gvm-yes{background:#1d6fb8;border-color:#1d6fb8;}
 </style>
 <script id="gvPatch">
 /* ===== 🏆 Planificación Ranking Vol Galaxia (GV_V1) — Supervisores › Resultados =====
@@ -14570,6 +14574,30 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
   };
   function init(){ crear(); crearPas(); }
   if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+
+  // ---------- 🟢 Tarjeta del cliente: puntitos Galaxia del mes (STILL · NABS · AGUA · RB) ----------
+  (function(){
+    var GM = null, ITEMS = [["STILL", 0], ["NABS", 1], ["AGUA", 2], ["RB", 3]];
+    function puntos(cod){
+      var v = GM && GM.c ? GM.c[String(Number(cod))] || GM.c[String(cod)] : null;
+      return '<span class="gvm-sep" title="Ranking Galaxia: compró en el mes"></span>' + ITEMS.map(function(it){
+        var hl = v ? v[it[1]] : 0, si = hl > 0;
+        return '<span class="ccc-item" title="' + it[0] + (si ? ": " + n1(hl) + " HL en el mes" : ": sin compra en el mes") + '"><span class="ccc-dot ' + (si ? "yes gvm-yes" : "no") + '"></span><span class="ccc-lbl">' + it[0] + '</span></span>';
+      }).join("");
+    }
+    function envolver(){
+      if(typeof window.clientCardHTML !== "function" || window.clientCardHTML.__gvm) return;
+      var o = window.clientCardHTML;
+      var w = function(d){
+        var h = o.apply(this, arguments);
+        if(!GM || !d || h.indexOf("gvm-sep") !== -1) return h;
+        return h.replace(/(<div class="ccc-dots">[\s\S]*?)(<\/div>)/, function(m, a, b){ return a + puntos(d.cod) + b; });
+      };
+      w.__gvm = true; window.clientCardHTML = w;
+    }
+    envolver(); setTimeout(envolver, 1500);
+    bajar("gvm.json", function(j){ GM = j; envolver(); try{ if(typeof window.render === "function") window.render(); }catch(e){} }, function(){});
+  })();
 })();
 </script>
 <!--GV:FIN-->
