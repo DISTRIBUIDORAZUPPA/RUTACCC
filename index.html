@@ -13886,7 +13886,102 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 
 
 
-<!--GV:INICIO GV_V20-->
+
+<!--VZ:INICIO VZ_V1-->
+<style id="vzStyle">
+.vz-btn{float:right;cursor:pointer;font-family:var(--mono);font-size:.62rem;font-weight:800;padding:4px 10px;border-radius:10px;background:#f1ece2;color:var(--ink);user-select:none;}
+.vz-btn:hover{background:#e6dfd0;}
+#vrSupContent.vd-zoom .vd-panel{padding:20px 24px;}
+#vrSupContent.vd-zoom .vd-panel-t{font-size:2rem;margin-bottom:16px;}
+#vrSupContent.vd-zoom .vd-panel-t small{font-size:.95rem;}
+#vrSupContent.vd-zoom .vd-pil{grid-template-columns:1fr;gap:18px;}
+#vrSupContent.vd-zoom .vd-pil-c{padding:18px 22px;gap:14px;}
+#vrSupContent.vd-zoom .vd-name{font-size:2.2rem;}
+#vrSupContent.vd-zoom .vd-grp{font-size:1rem;}
+#vrSupContent.vd-zoom .vd-gauge{width:220px;height:auto;}
+#vrSupContent.vd-zoom .vd-av-t{height:18px;border-radius:9px;}
+#vrSupContent.vd-zoom .vd-av-t span{border-radius:9px;}
+#vrSupContent.vd-zoom .vd-av-t i{width:3px;top:-6px;bottom:-6px;}
+#vrSupContent.vd-zoom .vd-av-l{font-size:1rem;margin-top:6px;}
+#vrSupContent.vd-zoom .vd-ind{gap:14px;}
+#vrSupContent.vd-zoom .vd-ind-c{padding:12px 16px;border-left-width:6px;}
+#vrSupContent.vd-zoom .vd-ind-c small{font-size:.95rem;}
+#vrSupContent.vd-zoom .vd-ind-c b{font-size:3rem;}
+#vrSupContent.vd-zoom .vd-ind-c span{font-size:1.05rem;}
+#vrSupContent.vd-zoom .vd-vt{font-size:1.35rem;}
+#vrSupContent.vd-zoom .vd-vt th{font-size:.85rem;padding:8px 8px;}
+#vrSupContent.vd-zoom .vd-vt td{padding:12px 8px;}
+#vrSupContent.vd-zoom .vd-vt td.vd-vn{font-size:1.45rem;}
+#vrSupContent.vd-zoom .vd-mini{width:90px;height:11px;border-radius:6px;}
+#vrSupContent.vd-zoom .vd-chip{padding:4px 10px;border-radius:10px;}
+#vrSupContent.vd-zoom .vd-vt-w .vd-vt{min-width:900px;}
+@media print{.vz-btn{display:none;}}
+
+</style>
+<script id="vzPatch">
+(function(){
+  var KEY = "vdZoom";
+  function on(){ try{ return localStorage.getItem(KEY) === "1"; }catch(x){ return false; } }
+  function aplicar(){
+    var el = document.getElementById("vrSupContent"); if(!el) return;
+    el.classList.toggle("vd-zoom", on());
+    Array.prototype.forEach.call(el.querySelectorAll(".vd-panel-t"), function(t){
+      var b = t.querySelector(".vz-btn");
+      if(!b){ b = document.createElement("span"); b.className = "vz-btn"; b.onclick = function(){ try{ localStorage.setItem(KEY, on() ? "0" : "1"); }catch(x){} aplicar(); }; t.appendChild(b); }
+      b.textContent = on() ? "🔎 Tamaño normal" : "🔍 Agrandar para presentación";
+    });
+  }
+  function enganchar(){
+    var el = document.getElementById("vrSupContent"); if(!el){ setTimeout(enganchar, 800); return; }
+    new MutationObserver(function(){ if(!el.querySelector(".vd-panel-t .vz-btn") && el.querySelector(".vd-panel-t")) aplicar(); }).observe(el, {childList: true, subtree: true});
+    aplicar();
+  }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", enganchar); else enganchar();
+})();
+
+</script>
+<!--VZ:FIN-->
+<!--SMZ:INICIO SMZ_V1-->
+<script id="smzPatch">
+(function(){
+  // Sensibilización: totales por supervisor (Guillen / Sans) tomados SIEMPRE de la tabla MESONES
+  // de arriba de la hoja SENSIBILIZACION MESONES (TOTAL CERVEZA y TOTAL UNG), no de la suma de promotores.
+  var SM = null, CAMPOS = ["obj", "objAnt", "cierreAnt", "prom3m", "acum3m", "ve", "tendencia"], over = null;
+  function rer(){ try{ if(typeof sensRenderPanels === "function") sensRenderPanels(); }catch(e){} }
+  function buscar(lista){
+    if(!SM || typeof SENSIBILIZACION_DATA === "undefined") return null;
+    var P = SENSIBILIZACION_DATA.pilares || {};
+    for(var k in P){ if(!SM[k]) continue; for(var i = 0; i < 2; i++){ var s = ["guillen", "sans"][i]; if(P[k][s] === lista && SM[k][s]) return SM[k][s]; } }
+    return null;
+  }
+  if(typeof sensSupervisorTotales === "function"){
+    var o1 = sensSupervisorTotales;
+    window.sensSupervisorTotales = function(lista){
+      var t = o1.apply(this, arguments), m = buscar(lista);
+      if(m) CAMPOS.forEach(function(f){ if(m[f] != null) t[f] = m[f]; });
+      return t;
+    };
+  }
+  if(typeof sensSupTotalFoot_ === "function" && typeof sensTotalFila_ === "function"){
+    var o2 = sensSupTotalFoot_, o3 = sensTotalFila_;
+    window.sensSupTotalFoot_ = function(pilarKey, supKey){
+      over = (SM && SM[pilarKey] && SM[pilarKey][supKey]) || null;
+      try{ return o2.apply(this, arguments); } finally { over = null; }
+    };
+    window.sensTotalFila_ = function(t){
+      if(over){
+        ["objAnt", "cierreAnt", "prom3m", "acum3m", "ve"].forEach(function(f){ if(over[f] != null) t[f] = over[f]; });
+        if(over.tendencia != null){ t.tendSum = over.tendencia; t.tendPeso = 1; }
+      }
+      return o3.apply(this, arguments);
+    };
+  }
+  fetch("sensm.json?v=" + Date.now(), {cache: "no-store"}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if(j){ SM = j; rer(); } }).catch(function(){});
+})();
+
+</script>
+<!--SMZ:FIN-->
+<!--GV:INICIO GV_V21-->
 <style id="gvStyle">
 /* 🏆 Planificación Ranking Vol Galaxia */
 .gv-t{min-width:760px;}
@@ -13953,7 +14048,7 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 </style>
 <script id="gvPatch">
 /* ===== 🏆 Planificación Ranking Vol Galaxia (GV_V1) — Supervisores › Resultados =====
-   Objetivos fijos de noviembre/diciembre 2026. Real: CVZA y UNG del PAS (Portal D+);
+   Objetivos por mes (OBJ_MES). Real: CVZA y UNG del PAS (Portal D+);
    STILL, NABS TOP, AGUA y RED BULL de la venta del mes del archivo VR (mmaa.json). */
 (function(){
   if(typeof supSetView !== "function") return;
@@ -13965,13 +14060,18 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
     {k: "agua", n: "AGUA", ind: "GV_AGUA"},
     {k: "rb", n: "RED BULL", ind: "GV_REDBULL"}
   ];
-  // Objetivos (HL) — vigentes noviembre y diciembre 2026
-  var OBJ = {
+  // Objetivos (HL) por mes. Columnas: CVZA, STILL, UNG, NABS TOP, AGUA, RED BULL
+  var OBJ_MES = {
+    "2026-11": {
     sans: [["BRIZUELA",217,11,170,20,15,1.1],["CUBILLOS",360,11,432,20,10,15],["MANZANO",253,11,134,20,18,1.2],["NARVAEZ",145,11,74,16,15,1.1],
            ["OLMEDO",133,11,72,13,11,1.1],["RIOS",112,11,84,20,15,1.1],["STAERKLE",111,11,76,14,10,1.2],["ZUBELZU",288,11,154,21,13,1.1]],
     guillen: [["ANZORENA",141,11,91,20,11,1.1],["BILYK",101,11,78,18,10,1.1],["CORDOBA",116,11,68,16,10,1.0],["DANIELI",114,11,107,30,14,1.1],
               ["GARCIA",161,11,111,20,14,1.1],["QUIROGA",178,11,94,16,10,1.1],["RAMIREZ",184,11,97,19,15,1.3],["SALATINO",555,11,147,80,31,10],["VICENS",3830,20,2597,166,35,15]]
+  },
+    "2026-12": {"sans": [["BRIZUELA", 337.61, 11.17, 257.27, 39.82, 15.0, 1.1], ["CUBILLOS", 732.24, 11.17, 520.83, 37.34, 9.5, 10.0], ["MANZANO", 426.0, 11.17, 223.6, 33.33, 17.52, 1.1], ["NARVAEZ", 226.57, 11.17, 117.35, 19.36, 14.84, 1.1], ["OLMEDO", 175.2, 11.17, 100.89, 20.91, 11.0, 1.1], ["RIOS", 178.45, 11.17, 114.32, 40.0, 15.0, 1.1], ["STAERKLE", 168.45, 11.17, 91.69, 17.78, 10.0, 1.1], ["ZUBELZU", 543.54, 11.17, 178.69, 30.9, 13.0, 1.13]], "guillen": [["ANZORENA", 180.07, 11.17, 115.74, 25.22, 11.0, 1.1], ["BILYK", 138.29, 11.17, 99.56, 20.0, 10.0, 1.1], ["CORDOBA", 172.41, 11.17, 95.36, 21.0, 10.0, 1.0], ["DANIELI", 84.89, 8.0, 118.12, 39.5, 14.0, 1.1], ["GARCIA", 211.86, 11.17, 141.31, 36.45, 13.64, 1.1], ["QUIROGA", 252.63, 11.17, 108.66, 20.45, 10.0, 1.1], ["RAMIREZ", 259.65, 11.17, 114.84, 28.47, 15.2, 1.1], ["SALATINO", 588.0, 11.17, 144.67, 105.67, 31.0, 10.0], ["VICENS", 5068.63, 40.0, 3811.34, 269.21, 35.0, 90.0]]}
   };
+  function objMes(m){ var ks = Object.keys(OBJ_MES).sort(), k = ks[0]; ks.forEach(function(x){ if(x <= m) k = x; }); return OBJ_MES[k]; }
+  var OBJ = OBJ_MES["2026-12"];
   var SUPN = {sans: "SANS", guillen: "GUILLEN"};
   // Córdoba usa el código de cliente/cartera que tenía Villegas
   var ALIAS = {"VILLEGAS": "CORDOBA"};
@@ -14152,7 +14252,7 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
     armarVr();
     var bloques = [];
     supsVisibles().forEach(function(s){
-      var fs = OBJ[s].map(function(o){ return fila(o[0], o); });
+      var fs = objMes(mesSel || mesActual())[s].map(function(o){ return fila(o[0], o); });
       if(orden === "ranking") fs.sort(function(a, b){ return (promedio(b) || 0) - (promedio(a) || 0); });
       bloques.push({s: s, filas: fs, tot: sumar(fs, "Total " + SUPN[s])});
     });
@@ -14299,7 +14399,7 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
   function renderEn(el){
     if(!M && mEstado !== "error" && !(GJ && (GJ.m || mesPasado()))){ el.innerHTML = '<div class="bk-empty">⏳ Cargando la venta del mes…</div>'; return; }
     var F = armarFilas(), D = dias(), meta = (M && M.meta) || {};
-    var h = '<div class="bk-title">🏆 Planificación Ranking Vol Galaxia <small>objetivos noviembre–diciembre 2026 · HL</small></div>' +
+    var h = '<div class="bk-title">🏆 Planificación Ranking Vol Galaxia <small>objetivos de ' + mesNombre(mesSel || mesActual()).toLowerCase() + ' · HL</small></div>' +
       (mesPasado() ? '<div class="bk-dias">📁 Mes cerrado: <b>' + mesNombre(mesSel) + '</b> · ' + diasMes(mesSel) + ' días con venta · todas las categorías de la base de ventas guardada</div><div style="display:none">' : '') +
       '<div class="bk-dias">Día hábil <b>' + (D.t || "—") + "</b> de <b>" + (D.m || "—") + "</b> · CVZA y UNG del PAS" + (pasInforme() ? " al " + e(pasInforme()) : "") +
       (GJ && GJ.m ? " · STILL, NABS TOP, AGUA y RED BULL de la base de ventas" + (GJ.ultimo ? " al " + e(GJ.ultimo) : "") : " · STILL, NABS TOP, AGUA y RED BULL de la venta del archivo VR" + (meta.ultimoAct ? " al " + e(meta.ultimoAct) : "")) + "</div>" +
@@ -14473,99 +14573,5 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 })();
 </script>
 <!--GV:FIN-->
-<!--VZ:INICIO VZ_V1-->
-<style id="vzStyle">
-.vz-btn{float:right;cursor:pointer;font-family:var(--mono);font-size:.62rem;font-weight:800;padding:4px 10px;border-radius:10px;background:#f1ece2;color:var(--ink);user-select:none;}
-.vz-btn:hover{background:#e6dfd0;}
-#vrSupContent.vd-zoom .vd-panel{padding:20px 24px;}
-#vrSupContent.vd-zoom .vd-panel-t{font-size:2rem;margin-bottom:16px;}
-#vrSupContent.vd-zoom .vd-panel-t small{font-size:.95rem;}
-#vrSupContent.vd-zoom .vd-pil{grid-template-columns:1fr;gap:18px;}
-#vrSupContent.vd-zoom .vd-pil-c{padding:18px 22px;gap:14px;}
-#vrSupContent.vd-zoom .vd-name{font-size:2.2rem;}
-#vrSupContent.vd-zoom .vd-grp{font-size:1rem;}
-#vrSupContent.vd-zoom .vd-gauge{width:220px;height:auto;}
-#vrSupContent.vd-zoom .vd-av-t{height:18px;border-radius:9px;}
-#vrSupContent.vd-zoom .vd-av-t span{border-radius:9px;}
-#vrSupContent.vd-zoom .vd-av-t i{width:3px;top:-6px;bottom:-6px;}
-#vrSupContent.vd-zoom .vd-av-l{font-size:1rem;margin-top:6px;}
-#vrSupContent.vd-zoom .vd-ind{gap:14px;}
-#vrSupContent.vd-zoom .vd-ind-c{padding:12px 16px;border-left-width:6px;}
-#vrSupContent.vd-zoom .vd-ind-c small{font-size:.95rem;}
-#vrSupContent.vd-zoom .vd-ind-c b{font-size:3rem;}
-#vrSupContent.vd-zoom .vd-ind-c span{font-size:1.05rem;}
-#vrSupContent.vd-zoom .vd-vt{font-size:1.35rem;}
-#vrSupContent.vd-zoom .vd-vt th{font-size:.85rem;padding:8px 8px;}
-#vrSupContent.vd-zoom .vd-vt td{padding:12px 8px;}
-#vrSupContent.vd-zoom .vd-vt td.vd-vn{font-size:1.45rem;}
-#vrSupContent.vd-zoom .vd-mini{width:90px;height:11px;border-radius:6px;}
-#vrSupContent.vd-zoom .vd-chip{padding:4px 10px;border-radius:10px;}
-#vrSupContent.vd-zoom .vd-vt-w .vd-vt{min-width:900px;}
-@media print{.vz-btn{display:none;}}
-
-</style>
-<script id="vzPatch">
-(function(){
-  var KEY = "vdZoom";
-  function on(){ try{ return localStorage.getItem(KEY) === "1"; }catch(x){ return false; } }
-  function aplicar(){
-    var el = document.getElementById("vrSupContent"); if(!el) return;
-    el.classList.toggle("vd-zoom", on());
-    Array.prototype.forEach.call(el.querySelectorAll(".vd-panel-t"), function(t){
-      var b = t.querySelector(".vz-btn");
-      if(!b){ b = document.createElement("span"); b.className = "vz-btn"; b.onclick = function(){ try{ localStorage.setItem(KEY, on() ? "0" : "1"); }catch(x){} aplicar(); }; t.appendChild(b); }
-      b.textContent = on() ? "🔎 Tamaño normal" : "🔍 Agrandar para presentación";
-    });
-  }
-  function enganchar(){
-    var el = document.getElementById("vrSupContent"); if(!el){ setTimeout(enganchar, 800); return; }
-    new MutationObserver(function(){ if(!el.querySelector(".vd-panel-t .vz-btn") && el.querySelector(".vd-panel-t")) aplicar(); }).observe(el, {childList: true, subtree: true});
-    aplicar();
-  }
-  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", enganchar); else enganchar();
-})();
-
-</script>
-<!--VZ:FIN-->
-<!--SMZ:INICIO SMZ_V1-->
-<script id="smzPatch">
-(function(){
-  // Sensibilización: totales por supervisor (Guillen / Sans) tomados SIEMPRE de la tabla MESONES
-  // de arriba de la hoja SENSIBILIZACION MESONES (TOTAL CERVEZA y TOTAL UNG), no de la suma de promotores.
-  var SM = null, CAMPOS = ["obj", "objAnt", "cierreAnt", "prom3m", "acum3m", "ve", "tendencia"], over = null;
-  function rer(){ try{ if(typeof sensRenderPanels === "function") sensRenderPanels(); }catch(e){} }
-  function buscar(lista){
-    if(!SM || typeof SENSIBILIZACION_DATA === "undefined") return null;
-    var P = SENSIBILIZACION_DATA.pilares || {};
-    for(var k in P){ if(!SM[k]) continue; for(var i = 0; i < 2; i++){ var s = ["guillen", "sans"][i]; if(P[k][s] === lista && SM[k][s]) return SM[k][s]; } }
-    return null;
-  }
-  if(typeof sensSupervisorTotales === "function"){
-    var o1 = sensSupervisorTotales;
-    window.sensSupervisorTotales = function(lista){
-      var t = o1.apply(this, arguments), m = buscar(lista);
-      if(m) CAMPOS.forEach(function(f){ if(m[f] != null) t[f] = m[f]; });
-      return t;
-    };
-  }
-  if(typeof sensSupTotalFoot_ === "function" && typeof sensTotalFila_ === "function"){
-    var o2 = sensSupTotalFoot_, o3 = sensTotalFila_;
-    window.sensSupTotalFoot_ = function(pilarKey, supKey){
-      over = (SM && SM[pilarKey] && SM[pilarKey][supKey]) || null;
-      try{ return o2.apply(this, arguments); } finally { over = null; }
-    };
-    window.sensTotalFila_ = function(t){
-      if(over){
-        ["objAnt", "cierreAnt", "prom3m", "acum3m", "ve"].forEach(function(f){ if(over[f] != null) t[f] = over[f]; });
-        if(over.tendencia != null){ t.tendSum = over.tendencia; t.tendPeso = 1; }
-      }
-      return o3.apply(this, arguments);
-    };
-  }
-  fetch("sensm.json?v=" + Date.now(), {cache: "no-store"}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if(j){ SM = j; rer(); } }).catch(function(){});
-})();
-
-</script>
-<!--SMZ:FIN-->
 </body>
 </html>
