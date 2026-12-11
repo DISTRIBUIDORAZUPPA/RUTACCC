@@ -14602,7 +14602,8 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 })();
 </script>
 <!--GV:FIN-->
-<!--TCS:INICIO TCS_V1-->
+
+<!--TCS:INICIO TCS_V2-->
 <style id="tcsStyle">
 #tsViewSemanal{margin-top:6px}
 .tcs-title{font-family:var(--serif,Georgia,serif);font-weight:700;font-size:1.35rem}
@@ -14660,7 +14661,7 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
   function ncDe(s){ return D.nc.filter(function(n){ return !s || n.s === s; }); }
   function cruce(s){
     var G = gastoDe(s), out = {NEG: [0, 0], ACC: [0, 0], REW: [0, 0], SIN: [0, 0]};
-    Object.keys(G).forEach(function(gr){ var k = (D.cruce || {})[gr] || "ACC"; out[k][0] += G[gr][1]; });
+    Object.keys(G).forEach(function(gr){ var k = (D.cruce || {})[gr] || "ACC"; if(out[k]) out[k][0] += G[gr][1]; });
     ncDe(s).forEach(function(n){ (out[n.g] || out.ACC)[1] += n.imp; });
     return out;
   }
@@ -14685,7 +14686,7 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
       h += '<tr class="tcs-click" onclick="tcsAbrir(\'' + gr + '\')"><td><b>' + e(D.grupos[gr] || gr) + '</b> <small class="tcs-dim">' + acs.length + ' acciones ' + (abierto === gr ? "▾" : "▸") + '</small></td><td class="n">' + $f(a[0]) + '</td><td class="n">' + $f(a[2]) + '</td><td class="n">' + $f(a[1]) + '</td><td class="n">' + pc(a[1], a[0]) + '</td></tr>';
       if(abierto === gr) h += '<tr class="tcs-det"><td colspan="5">' + detalleAcc(acs, s) + "</td></tr>";
     });
-    return '<div class="tcs-card"><div class="tcs-h">💸 Gasto por tipo de acción ' + (s ? "· " + s : "· mes") + '</div><div class="tcs-sub">Del WAPI. Tocá un tipo para ver sus acciones. En las descentralizadas, la parte de Zuppa la pone Zuppa y la de CMQ la tiene que acreditar Quilmes.</div>' +
+    return '<div class="tcs-card"><div class="tcs-h">💸 Gasto por tipo de acción ' + (s ? "· " + s : "· mes") + '</div><div class="tcs-sub">Del WAPI. Tocá un tipo para ver sus acciones. Negociaciones, acciones centralizadas, combos centralizados y rewards los acredita CMQ; las bonificaciones manuales las pone Zuppa; las descentralizadas se reparten según el WAPI.</div>' +
       '<div class="tcs-tbl"><table><thead><tr><th>Tipo</th><th class="n">Gasto</th><th class="n">Parte Zuppa</th><th class="n">A acreditar CMQ</th><th class="n">% CMQ</th></tr></thead><tbody>' + h +
       '<tr class="tcs-tot"><td>Total</td><td class="n">' + $f(tot[0]) + '</td><td class="n">' + $f(tot[2]) + '</td><td class="n">' + $f(tot[1]) + '</td><td class="n">' + pc(tot[1], tot[0]) + "</td></tr></tbody></table></div></div>";
   }
