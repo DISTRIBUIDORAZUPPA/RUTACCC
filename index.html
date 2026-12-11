@@ -14602,5 +14602,180 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 })();
 </script>
 <!--GV:FIN-->
+<!--TCS:INICIO TCS_V1-->
+<style id="tcsStyle">
+#tsViewSemanal{margin-top:6px}
+.tcs-title{font-family:var(--serif,Georgia,serif);font-weight:700;font-size:1.35rem}
+.tcs-sub{font-size:.78rem;color:var(--muted,#6d665a);margin:2px 0 8px;line-height:1.35}
+.tcs-dim{color:var(--muted,#6d665a);font-weight:400}
+.tcs-pills{margin:10px 0 12px;flex-wrap:wrap}
+.tcs-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
+.tcs-kpi{background:var(--paper,#fffdf8);border:1px solid var(--line,#e3dccd);border-left:5px solid #c9bfae;border-radius:10px;padding:10px 12px}
+.tcs-kpi span{display:block;font-family:var(--mono,monospace);font-size:.62rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted,#6d665a)}
+.tcs-kpi b{display:block;font-family:var(--mono,monospace);font-size:1.35rem;margin:2px 0}
+.tcs-kpi small{font-size:.72rem;color:var(--muted,#6d665a)}
+.tcs-kpi.ok{border-left-color:#2f7a45}.tcs-kpi.warn{border-left-color:#c58b00}.tcs-kpi.bad{border-left-color:#b3261e}
+.tcs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(460px,1fr));gap:12px;margin-bottom:12px}
+.tcs-card{background:var(--paper,#fffdf8);border:1px solid var(--line,#e3dccd);border-radius:12px;padding:12px 14px;margin-bottom:12px;min-width:0}
+.tcs-h{font-weight:800;font-size:.95rem}
+.tcs-tbl{overflow-x:auto}
+.tcs-tbl table{width:100%;border-collapse:collapse;font-size:.82rem}
+.tcs-tbl th{font-family:var(--mono,monospace);font-size:.6rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted,#6d665a);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line,#e3dccd);white-space:nowrap}
+.tcs-tbl td{padding:7px 8px;border-bottom:1px solid #eee6d8;vertical-align:top}
+.tcs-tbl .n{text-align:right;font-family:var(--mono,monospace);white-space:nowrap}
+.tcs-tot td{font-weight:800;background:#f6f1e7}
+.tcs-click{cursor:pointer}.tcs-click:hover td{background:#fbf3e8}
+.tcs-on td{background:#f6e7da}
+.tcs-det>td{background:#fff;padding:6px 4px 10px}
+.tcs-mini table{font-size:.76rem}
+.tcs-bad{color:#b3261e;font-weight:700}.tcs-ok{color:#2f7a45;font-weight:700}
+.tcs-sin td{background:#fbeed6}
+.tcs-alert{background:#fbeed6;border:1px solid #efd3a3;color:#6b4300;border-radius:10px;padding:9px 12px;font-size:.82rem;margin-bottom:12px}
+.tcs-empty{padding:30px;text-align:center;color:var(--muted,#6d665a)}
+@media(max-width:640px){.tcs-grid{grid-template-columns:1fr}}
+
+</style>
+<script id="tcsPatch">
+/* ===== 📅 Trade Spend › Control semanal: gasto por tipo de acción (WAPI) vs acreditaciones (NC de Quilmes) ===== */
+(function(){
+  if(typeof tsSetView !== "function") return;
+  var D = null, estado = "", sel = "", abierto = "";
+  var ORDEN = ["NEG", "ACC", "COMBO", "DESC", "REW", "OTR"];
+  var CRUCE_N = {NEG: "Negociaciones", ACC: "Acciones (centralizadas, combos y parte CMQ de descentralizadas)", REW: "Rewards", SIN: "Sin clasificar (falta el export de Quilmes)"};
+  function e(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function $m(n){ n = Number(n) || 0; var a = Math.abs(n); return (n < 0 ? "−" : "") + "$ " + (a >= 1e6 ? (a / 1e6).toLocaleString("es-AR", {maximumFractionDigits: 1, minimumFractionDigits: 1}) + " M" : Math.round(a).toLocaleString("es-AR")); }
+  function $f(n){ n = Number(n) || 0; return (n < 0 ? "−" : "") + "$ " + Math.round(Math.abs(n)).toLocaleString("es-AR"); }
+  function pc(a, b){ return b ? Math.round(a / b * 100) + "%" : "—"; }
+  function dd(iso){ return iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) : ""; }
+  var MES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+  function mesTxt(m){ var t = MES[+m.slice(5, 7) - 1] + " " + m.slice(0, 4); return t.charAt(0).toUpperCase() + t.slice(1); }
+  function puedeVer(){ try{ return typeof supAuthData === "undefined" || !supAuthData || supAuthData.scope === "all"; }catch(x){ return true; } }
+
+  function semsVis(){ return (D.semanas || []).filter(function(s){ return (D.g && D.g[s.id]) || D.nc.some(function(n){ return n.s === s.id; }); }); }
+  function gastoDe(s){   // {grupo: [tot, cmq, zuppa]}
+    var o = {};
+    Object.keys(D.g || {}).forEach(function(k){ if(s && k !== s) return; var gs = D.g[k]; Object.keys(gs).forEach(function(gr){ var a = o[gr] || (o[gr] = [0, 0, 0]); a[0] += gs[gr][0]; a[1] += gs[gr][1]; a[2] += gs[gr][2]; }); });
+    return o;
+  }
+  function ncDe(s){ return D.nc.filter(function(n){ return !s || n.s === s; }); }
+  function cruce(s){
+    var G = gastoDe(s), out = {NEG: [0, 0], ACC: [0, 0], REW: [0, 0], SIN: [0, 0]};
+    Object.keys(G).forEach(function(gr){ var k = (D.cruce || {})[gr] || "ACC"; out[k][0] += G[gr][1]; });
+    ncDe(s).forEach(function(n){ (out[n.g] || out.ACC)[1] += n.imp; });
+    return out;
+  }
+
+  function kpis(s){
+    var G = gastoDe(s), t = [0, 0, 0]; Object.keys(G).forEach(function(k){ t[0] += G[k][0]; t[1] += G[k][1]; t[2] += G[k][2]; });
+    var ac = ncDe(s).reduce(function(a, n){ return a + n.imp; }, 0), pend = t[1] - ac;
+    function k(lbl, val, sub, cls){ return '<div class="tcs-kpi ' + (cls || "") + '"><span>' + lbl + '</span><b>' + val + '</b><small>' + sub + '</small></div>'; }
+    return '<div class="tcs-kpis">' +
+      k("Gasto TS (WAPI)", $m(t[0]), "descuentos del período") +
+      k("Parte Zuppa", $m(t[2]), pc(t[2], t[0]) + " del gasto") +
+      k("A acreditar CMQ", $m(t[1]), pc(t[1], t[0]) + " del gasto") +
+      k("Acreditado (NC)", $m(ac), pc(ac, t[1]) + " de lo a acreditar", ac >= t[1] * 0.95 ? "ok" : (ac >= t[1] * 0.6 ? "warn" : "bad")) +
+      k("Pendiente de acreditar", $m(pend), pend > 0 ? "falta que entre" : "acreditado de más", pend > 0 ? "bad" : "ok") + "</div>";
+  }
+  function tablaGasto(s){
+    var G = gastoDe(s), tot = [0, 0, 0], h = "";
+    ORDEN.forEach(function(gr){
+      var a = G[gr]; if(!a) return;
+      tot[0] += a[0]; tot[1] += a[1]; tot[2] += a[2];
+      var acs = (D.acc || []).filter(function(x){ return x.g === gr && (!s || x.s[s]); });
+      h += '<tr class="tcs-click" onclick="tcsAbrir(\'' + gr + '\')"><td><b>' + e(D.grupos[gr] || gr) + '</b> <small class="tcs-dim">' + acs.length + ' acciones ' + (abierto === gr ? "▾" : "▸") + '</small></td><td class="n">' + $f(a[0]) + '</td><td class="n">' + $f(a[2]) + '</td><td class="n">' + $f(a[1]) + '</td><td class="n">' + pc(a[1], a[0]) + '</td></tr>';
+      if(abierto === gr) h += '<tr class="tcs-det"><td colspan="5">' + detalleAcc(acs, s) + "</td></tr>";
+    });
+    return '<div class="tcs-card"><div class="tcs-h">💸 Gasto por tipo de acción ' + (s ? "· " + s : "· mes") + '</div><div class="tcs-sub">Del WAPI. Tocá un tipo para ver sus acciones. En las descentralizadas, la parte de Zuppa la pone Zuppa y la de CMQ la tiene que acreditar Quilmes.</div>' +
+      '<div class="tcs-tbl"><table><thead><tr><th>Tipo</th><th class="n">Gasto</th><th class="n">Parte Zuppa</th><th class="n">A acreditar CMQ</th><th class="n">% CMQ</th></tr></thead><tbody>' + h +
+      '<tr class="tcs-tot"><td>Total</td><td class="n">' + $f(tot[0]) + '</td><td class="n">' + $f(tot[2]) + '</td><td class="n">' + $f(tot[1]) + '</td><td class="n">' + pc(tot[1], tot[0]) + "</td></tr></tbody></table></div></div>";
+  }
+  function detalleAcc(acs, s){
+    if(!acs.length) return '<div class="tcs-dim">Sin acciones.</div>';
+    var L = acs.map(function(x){ var v = s ? (x.s[s] || [0, 0, 0]) : x.t; return {x: x, v: v}; }).sort(function(a, b){ return Math.abs(b.v[0]) - Math.abs(a.v[0]); });
+    return '<div class="tcs-tbl tcs-mini"><table><thead><tr><th>Acción</th><th>Negocio</th><th class="n">Clientes</th><th class="n">Gasto</th><th class="n">Zuppa</th><th class="n">CMQ</th></tr></thead><tbody>' +
+      L.slice(0, 300).map(function(r){ return "<tr><td><b>" + e(r.x.c) + "</b> " + e(r.x.d) + "</td><td>" + e(r.x.neg) + '</td><td class="n">' + r.x.cli + '</td><td class="n">' + $f(r.v[0]) + '</td><td class="n">' + $f(r.v[2]) + '</td><td class="n">' + $f(r.v[1]) + "</td></tr>"; }).join("") +
+      "</tbody></table></div>" + (L.length > 300 ? '<div class="tcs-dim">Se muestran 300 de ' + L.length + ".</div>" : "");
+  }
+  function tablaCruce(s){
+    var C = cruce(s), h = "", ta = 0, tc = 0;
+    ["NEG", "ACC", "REW", "SIN"].forEach(function(k){
+      var a = C[k]; if(!a[0] && !a[1]) return; ta += a[0]; tc += a[1];
+      var dif = a[0] - a[1];
+      h += "<tr><td>" + e(CRUCE_N[k]) + '</td><td class="n">' + (k === "SIN" ? "—" : $f(a[0])) + '</td><td class="n">' + $f(a[1]) + '</td><td class="n ' + (k === "SIN" ? "" : (dif > 0 ? "tcs-bad" : "tcs-ok")) + '">' + (k === "SIN" ? "—" : $f(dif)) + '</td><td class="n">' + (k === "SIN" ? "—" : pc(a[1], a[0])) + "</td></tr>";
+    });
+    return '<div class="tcs-card"><div class="tcs-h">🔁 Cruce con acreditaciones ' + (s ? "· " + s : "· mes") + '</div><div class="tcs-sub">Lo que Quilmes tiene que acreditar (parte CMQ del WAPI) contra las notas de crédito de TS que entraron. Las NC se ubican en la semana que liquidan (el número final de la observación de Quilmes, p. ej. "…_negociaciones_2" = S2); si no lo tiene, por su fecha.</div>' +
+      '<div class="tcs-tbl"><table><thead><tr><th>Concepto</th><th class="n">A acreditar</th><th class="n">Acreditado</th><th class="n">Pendiente</th><th class="n">% acreditado</th></tr></thead><tbody>' + h +
+      '<tr class="tcs-tot"><td>Total</td><td class="n">' + $f(ta) + '</td><td class="n">' + $f(tc) + '</td><td class="n">' + $f(ta - tc) + '</td><td class="n">' + pc(tc, ta) + "</td></tr></tbody></table></div></div>";
+  }
+  function tablaSemanas(){
+    var acum = 0, h = "";
+    semsVis().forEach(function(s){
+      var G = gastoDe(s.id), t = [0, 0, 0]; Object.keys(G).forEach(function(k){ t[0] += G[k][0]; t[1] += G[k][1]; t[2] += G[k][2]; });
+      var ac = ncDe(s.id).reduce(function(a, n){ return a + n.imp; }, 0); acum += t[1] - ac;
+      h += '<tr class="tcs-click' + (sel === s.id ? " tcs-on" : "") + '" onclick="tcsSem(\'' + s.id + '\')"><td><b>' + s.id + '</b> <small class="tcs-dim">' + s.d + "–" + s.h + '</small></td><td class="n">' + $f(t[0]) + '</td><td class="n">' + $f(t[2]) + '</td><td class="n">' + $f(t[1]) + '</td><td class="n">' + $f(ac) + '</td><td class="n ' + (t[1] - ac > 0 ? "tcs-bad" : "tcs-ok") + '">' + $f(t[1] - ac) + '</td><td class="n ' + (acum > 0 ? "tcs-bad" : "tcs-ok") + '">' + $f(acum) + "</td></tr>";
+    });
+    return '<div class="tcs-card"><div class="tcs-h">🗓️ Semana a semana</div><div class="tcs-sub">Semanas de lunes a sábado. Tocá una semana para ver su detalle arriba.</div>' +
+      '<div class="tcs-tbl"><table><thead><tr><th>Semana</th><th class="n">Gasto</th><th class="n">Parte Zuppa</th><th class="n">A acreditar CMQ</th><th class="n">Acreditado</th><th class="n">Pendiente</th><th class="n">Pendiente acumulado</th></tr></thead><tbody>' + h + "</tbody></table></div></div>";
+  }
+  function tablaNegocio(s){
+    var N = {}, h = "";
+    Object.keys(D.neg || {}).forEach(function(ng){ if(s) return; var a = N[ng] || (N[ng] = [0, 0, 0]); Object.keys(D.neg[ng]).forEach(function(gr){ a[0] += D.neg[ng][gr][0]; a[1] += D.neg[ng][gr][1]; }); });
+    if(s){ (D.acc || []).forEach(function(x){ var v = x.s[s]; if(!v) return; var a = N[x.neg || "Cerveza"] || (N[x.neg || "Cerveza"] = [0, 0, 0]); a[0] += v[0]; a[1] += v[1]; }); }
+    ncDe(s).forEach(function(n){ var k = n.neg || "Sin clasificar"; var a = N[k] || (N[k] = [0, 0, 0]); a[2] += n.imp; });
+    Object.keys(N).sort(function(a, b){ return N[b][0] - N[a][0]; }).forEach(function(k){
+      var a = N[k]; h += "<tr><td><b>" + e(k) + '</b></td><td class="n">' + $f(a[0]) + '</td><td class="n">' + $f(a[1]) + '</td><td class="n">' + $f(a[2]) + '</td><td class="n ' + (a[1] - a[2] > 0 ? "tcs-bad" : "tcs-ok") + '">' + $f(a[1] - a[2]) + "</td></tr>";
+    });
+    return '<div class="tcs-card"><div class="tcs-h">🏷️ Por negocio ' + (s ? "· " + s : "· mes") + '</div><div class="tcs-sub">El negocio del gasto sale de la marca del artículo; el de la NC, de Quilmes.</div>' +
+      '<div class="tcs-tbl"><table><thead><tr><th>Negocio</th><th class="n">Gasto</th><th class="n">A acreditar CMQ</th><th class="n">Acreditado</th><th class="n">Pendiente</th></tr></thead><tbody>' + h + "</tbody></table></div></div>";
+  }
+  function tablaNC(s){
+    var L = ncDe(s);
+    return '<div class="tcs-card"><div class="tcs-h">🧾 Notas de crédito de TS ' + (s ? "· " + s : "· mes") + ' <small class="tcs-dim">(' + L.length + ")</small></div>" +
+      (L.length ? '<div class="tcs-tbl tcs-mini"><table><thead><tr><th>Fecha</th><th>N°</th><th>Negocio</th><th>Tipo</th><th>Semana</th><th>Observación Quilmes</th><th class="n">Importe</th></tr></thead><tbody>' +
+        L.map(function(n){ return "<tr" + (n.g === "SIN" ? ' class="tcs-sin"' : "") + "><td>" + dd(n.f) + "</td><td>" + e(n.n) + "</td><td>" + e(n.neg || "—") + "</td><td>" + e(n.tipo || "Sin clasificar") + "</td><td>" + n.s + "</td><td>" + e(n.obs) + '</td><td class="n">' + $f(n.imp) + "</td></tr>"; }).join("") + "</tbody></table></div>"
+        : '<div class="tcs-dim">Todavía no entraron notas de crédito de TS.</div>') + "</div>";
+  }
+  function render(){
+    var el = document.getElementById("tsViewSemanal"); if(!el) return;
+    if(!D){ el.innerHTML = '<div class="tcs-empty">' + (estado === "error" ? "No pude cargar el control semanal. Corré tcsActualizar en Apps Script." : "⏳ Cargando control semanal…") + "</div>"; return; }
+    var sems = semsVis(), sin = D.nc.filter(function(n){ return n.g === "SIN"; });
+    el.innerHTML = '<div class="tcs-top"><div><div class="tcs-title">📅 Control semanal · ' + e(mesTxt(D.mes)) + '</div><div class="tcs-sub">Gasto WAPI del ' + dd(D.desde) + " al " + dd(D.hasta) + " · acreditaciones de Comprobantes CMQ · actualizado " + e(D.act || "") + "</div></div></div>" +
+      '<div class="pill-row tcs-pills"><div class="pill' + (!sel ? " active" : "") + '" onclick="tcsSem(\'\')">Mes completo</div>' + sems.map(function(s){ return '<div class="pill' + (sel === s.id ? " active" : "") + '" onclick="tcsSem(\'' + s.id + '\')">' + s.id + " · " + s.d + "–" + s.h + "</div>"; }).join("") + "</div>" +
+      (sin.length ? '<div class="tcs-alert">⚠️ <b>' + sin.length + " notas de crédito por " + $m(sin.reduce(function(a, n){ return a + n.imp; }, 0)) + "</b> todavía sin clasificar: falta importar el export de Quilmes en la hoja Acreditaciones de Comprobantes CMQ. Cuentan en el total acreditado pero no por tipo ni por negocio.</div>" : "") +
+      kpis(sel) + '<div class="tcs-grid">' + tablaCruce(sel) + tablaGasto(sel) + "</div>" + tablaSemanas() + '<div class="tcs-grid">' + tablaNegocio(sel) + tablaNC(sel) + "</div>";
+  }
+  function cargar(){
+    if(estado) return; estado = "cargando";
+    fetch("tscs.json?v=" + Date.now(), {cache: "no-store"}).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function(j){ D = j; estado = "ok"; render(); }).catch(function(){ estado = "error"; render(); });
+  }
+  window.tcsSem = function(s){ sel = s; abierto = ""; render(); };
+  window.tcsAbrir = function(g){ abierto = abierto === g ? "" : g; render(); };
+
+  function montar(){
+    var btn = document.getElementById("tsViewDescentralizadasBtn"), pan = document.getElementById("tsViewDescentralizadas");
+    if(!btn || !pan || document.getElementById("tsViewSemanalBtn")) return !!document.getElementById("tsViewSemanalBtn");
+    var b = document.createElement("div"); b.className = "pill"; b.id = "tsViewSemanalBtn"; b.textContent = "📅 Control semanal";
+    b.onclick = function(){ tsSetView("semanal"); };
+    btn.parentNode.insertBefore(b, btn.nextSibling);
+    var p = document.createElement("div"); p.id = "tsViewSemanal"; p.style.display = "none";
+    pan.parentNode.insertBefore(p, pan.nextSibling);
+    if(!puedeVer()) b.style.display = "none";
+    return true;
+  }
+  var o = tsSetView;
+  window.tsSetView = function(v){
+    o.apply(this, arguments);
+    montar();
+    var b = document.getElementById("tsViewSemanalBtn"), p = document.getElementById("tsViewSemanal");
+    if(b){ b.classList.toggle("active", v === "semanal"); if(!puedeVer()) b.style.display = "none"; else b.style.display = ""; }
+    if(p) p.style.display = v === "semanal" ? "block" : "none";
+    if(v === "semanal"){ if(!D) cargar(); render(); }
+  };
+  (function intentar(n){ if(!montar() && n < 40) setTimeout(function(){ intentar(n + 1); }, 500); })(0);
+})();
+
+</script>
+<!--TCS:FIN-->
 </body>
 </html>
