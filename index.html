@@ -14964,5 +14964,68 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 })();
 </script>
 <!--STOCKVIVO:FIN-->
+<script id="sabanaQSPatch">
+/* ===== Sábana · bloque TEMPORAL "Quilmes litro + Stella litro" (se saca con sabanaQSQuitar) ===== */
+(function(){
+  var QUILMES = ["007026"];                 // Quilmes litro
+  var STELLA  = ["024880"];                 // Stella litro (STELLA ARTOIS PM RET X12 975CC)
+  var J = null, bajando = false, abierto = false;
+  function e(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function fN(n){ return Number(n || 0).toLocaleString("es-AR", {maximumFractionDigits: 2}); }
+  function cap(s){ return String(s || "").toLowerCase().replace(/(^|\s)\S/g, function(m){ return m.toUpperCase(); }); }
+  function webApp(){ var u = ""; Array.prototype.some.call(document.scripts, function(s){ var m = (s.textContent || "").match(/https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec/); if (m) { u = m[0]; return true; } return false; }); return u; }
+  function bajar(){
+    if (bajando) return; bajando = true;
+    var gh = function(){ return fetch("sabana.json?t=" + Date.now(), {cache: "no-store"}).then(function(r){ return r.json(); }); };
+    var u = webApp();
+    (u ? fetch(u + "?action=getSabana&t=" + Date.now()).then(function(r){ return r.json(); }).then(function(x){ if (!x || !x.ok || !x.data) throw 0; return x.data; }).catch(gh) : gh())
+      .then(function(j){ J = j; pintar(); }).catch(function(){}).then(function(){ bajando = false; });
+  }
+  function clientes(){
+    var porC = {};
+    (J.L || []).forEach(function(x){
+      var art = x[3], q = QUILMES.indexOf(art) >= 0, s = STELLA.indexOf(art) >= 0;
+      if (!q && !s) return;
+      var c = (porC[x[1]] = porC[x[1]] || {cli: x[1], v: x[0], q: 0, s: 0, peds: {}});
+      if (q) c.q += x[4]; if (s) c.s += x[4]; c.peds[x[2]] = 1;
+    });
+    var sv = document.querySelector("#sbRoot #sbVend"), ss = document.querySelector("#sbRoot #sbSup");
+    var vend = sv ? sv.value : "", sup = ss ? ss.value : "";
+    return Object.keys(porC).map(function(k){ return porC[k]; }).filter(function(c){
+      if (!(c.q > 0 && c.s > 0)) return false;
+      if (vend && c.v !== vend) return false;
+      if (sup && ((J.V[c.v] || [])[1] || "") !== sup) return false;
+      return true;
+    }).sort(function(a, b){ var na = (J.V[a.v] || [a.v])[0], nb = (J.V[b.v] || [b.v])[0]; return na.localeCompare(nb) || b.q + b.s - a.q - a.s; });
+  }
+  function html(){
+    var cs = clientes(), sv = document.querySelector("#sbRoot #sbVend"), conV = !(sv && sv.value);
+    var filas = cs.map(function(c){ var cl = J.clis[c.cli] || [c.cli, ""];
+      return "<tr>" + (conV ? "<td>" + e(cap((J.V[c.v] || [c.v])[0])) + "</td>" : "") + "<td>" + e(cap(cl[0])) + ' <span class="sb-muted sb-mono">' + e(c.cli) + "</span></td><td>" + e(cap(cl[1])) + '</td><td class="sb-mono">' + Object.keys(c.peds).join(", ") + '</td><td class="n">' + fN(c.q) + '</td><td class="n">' + fN(c.s) + "</td></tr>"; }).join("");
+    return '<details class="sb-fold" id="sbQS"' + (abierto ? " open" : "") + ' style="margin:0 0 14px;border-color:#c9a227;background:#fffaf0"><summary>🍺 Quilmes litro + Stella litro juntas <span class="sb-pill warn">' + cs.length + " clientes</span> <span class=\"sb-muted\" style=\"font-weight:400;font-size:12px\">temporal</span><span class=\"sb-ver sb-muted\">ver ▾</span></summary>" +
+      (cs.length ? '<div class="sb-tbl" style="margin:0 0 12px"><table><thead><tr>' + (conV ? "<th>Promotor</th>" : "") + '<th>Cliente</th><th>Subcanal</th><th>Pedido</th><th class="n">Quilmes litro (b.)</th><th class="n">Stella litro (b.)</th></tr></thead><tbody>' + filas + "</tbody></table></div>"
+        : '<p class="sb-muted" style="margin:0 0 12px">Ningún cliente con las dos en los pedidos de esta entrega.</p>') +
+      '<p class="sb-muted" style="margin:0 0 12px;font-size:12px">Clientes con Quilmes litro (' + QUILMES.join(", ") + ") y Stella litro (" + STELLA.join(", ") + ") en sus pedidos de esta entrega.</p></details>";
+  }
+  var pintando = false;
+  function pintar(){
+    var root = document.getElementById("sbRoot"); if (!root || !J || pintando) return;
+    var cab = root.querySelector(".sb-head"); if (!cab) return;
+    pintando = true;
+    var viejo = root.querySelector("#sbQS"); if (viejo) viejo.remove();
+    cab.insertAdjacentHTML("afterend", html());
+    var d = root.querySelector("#sbQS"); if (d) d.addEventListener("toggle", function(){ abierto = d.open; });
+    pintando = false;
+  }
+  function iniciar(){
+    var root = document.getElementById("sbRoot"); if (!root) return setTimeout(iniciar, 1500);
+    new MutationObserver(function(){ if (!pintando && !root.querySelector("#sbQS")) pintar(); }).observe(root, {childList: true});
+    document.addEventListener("change", function(ev){ if (ev.target && (ev.target.id === "sbVend" || ev.target.id === "sbSup")) setTimeout(pintar, 50); });
+    bajar(); setInterval(bajar, 5 * 60 * 1000);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
+})();
+
+</script>
 </body>
 </html>
