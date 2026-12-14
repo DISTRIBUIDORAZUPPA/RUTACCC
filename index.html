@@ -14778,5 +14778,191 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 
 </script>
 <!--TCS:FIN-->
+<!--STOCKVIVO:INICIO SV1-->
+<style id="stockVivoCss">
+.sv-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:9px 14px;border-radius:10px;border:1px solid var(--line,#e2dccd);background:var(--card,#fff);font-size:.86rem;line-height:1.35}
+.sv-bar .sv-dot{width:10px;height:10px;border-radius:50%;flex:0 0 10px;background:#9ca3af}
+.sv-bar.sv-ok .sv-dot{background:#16a34a;box-shadow:0 0 0 3px rgba(22,163,74,.18)}
+.sv-bar.sv-load .sv-dot{background:#d97706;animation:svPulse 1s infinite}
+.sv-bar.sv-err{border-color:#f5c2c0;background:#fff6f5}
+.sv-bar.sv-err .sv-dot{background:#dc2626}
+.sv-bar .sv-txt{flex:1 1 220px}
+.sv-bar .sv-txt b{font-weight:700}
+.sv-bar .sv-sub{display:block;color:#6b6b6b;font-size:.78rem}
+.sv-bar button{border:1px solid var(--line,#d6cfbd);background:#fff;border-radius:8px;padding:5px 11px;font-size:.8rem;cursor:pointer;white-space:nowrap}
+.sv-bar button:disabled{opacity:.5;cursor:default}
+@keyframes svPulse{50%{opacity:.35}}
+.sv-un{display:inline-block;margin-top:3px;font-size:.68rem;letter-spacing:.03em;padding:1px 7px;border-radius:999px;background:rgba(232,213,163,.16);color:#e8d5a3;border:1px solid rgba(232,213,163,.35)}
+.sv-tot{text-align:right;white-space:nowrap}
+.sv-tot small{display:block;font-size:.72rem;opacity:.8;font-weight:400}
+.sv-venc-tit{padding:7px 16px 2px;font-size:.72rem;color:#6b6b6b;text-transform:uppercase;letter-spacing:.04em}
+.sv-det summary{cursor:pointer;padding:8px 16px;font-size:.8rem;color:#4a4a4a;list-style:none}
+.sv-det summary::-webkit-details-marker{display:none}
+.sv-det summary::after{content:' ▾'}
+.sv-det[open] summary::after{content:' ▴'}
+.sv-det .sv-venc-tit{text-transform:none;letter-spacing:0}
+.sv-nota{padding:8px 16px;font-size:.78rem;color:#7a4800;background:#fff8ec}
+</style>
+<script id="stockVivoPatch">
+(function(){
+  var TTL = 120000;            /* se vuelve a pedir a Chess cada 2 minutos mientras la pestaña está abierta */
+  var ARCH = null;             /* copia del stock del último archivo (con lotes y vencimientos) */
+  var INFO = null;             /* {chess, leido, dep, cant} de la última lectura buena */
+  var estado = 'inicio', error = '', ultimoIntento = 0, cargando = false;
+
+  function urlApi(){ try { if (typeof SUP_API_URL !== 'undefined' && SUP_API_URL) return SUP_API_URL; } catch(e){} return ''; }
+  function fmt(n){ return Number(n || 0).toLocaleString('es-AR'); }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function archivo(){ if (!ARCH && typeof STOCK_DATA !== 'undefined') ARCH = STOCK_DATA.slice(); return ARCH || []; }
+
+  /* Reemplaza el contenido de STOCK_DATA (en el lugar) por el stock de Chess. Así el ranking ABC y los buscadores usan el dato en vivo. */
+  function aplicar(d){
+    var arch = archivo(), enChess = {}, filas = [];
+    (d.r || []).forEach(function(x){
+      var k = String(x[0]); enChess[k] = 1;
+      filas.push({articulo:k, descripcion:x[1], vencimiento:null, bultos:Number(x[3])||0, svU:Number(x[4])||0, svUxb:Number(x[2])||1, svUn:x[5]||'', svVivo:1});
+    });
+    (d.z || []).forEach(function(x){
+      var k = String(x[0]); enChess[k] = 1;
+      filas.push({articulo:k, descripcion:x[1], vencimiento:null, bultos:0, svU:0, svUn:x[2]||'', svVivo:1});
+    });
+    /* lo que está en el archivo pero Chess no lista (envases, barriles…) queda como estaba */
+    arch.forEach(function(r){ if (!enChess[String(r.articulo)]) filas.push(Object.assign({svArch:1}, r)); });
+    STOCK_DATA.length = 0;
+    Array.prototype.push.apply(STOCK_DATA, filas);
+    INFO = {chess:d.chess, leido:d.leido, dep:d.dep, cant:(d.r||[]).length};
+  }
+
+  function lotesArchivo(cod){
+    return archivo().filter(function(r){ return String(r.articulo) === cod && r.bultos !== 0; })
+      .sort(function(a,b){ return (a.vencimiento||'').localeCompare(b.vencimiento||''); });
+  }
+
+  function htmlLotes(lotes, titulo){
+    if (!lotes.length) return '';
+    var hoy = new Date();
+    return (titulo ? '<div class="sv-venc-tit">' + titulo + '</div>' : '') + lotes.map(function(l){
+      var cls = 'lote-venc-ok';
+      if (l.vencimiento){ var diff = (new Date(l.vencimiento) - hoy) / 864e5; if (diff < 0) cls = 'lote-venc-exp'; else if (diff < 90) cls = 'lote-venc-warn'; }
+      var v = l.vencimiento ? new Date(l.vencimiento + 'T00:00:00').toLocaleDateString('es-AR') : '—';
+      return '<div class="stock-lote-row"><span class="lote-venc ' + cls + '">📅 Vence: ' + v + '</span><span class="lote-bultos">' + fmt(l.bultos) + ' bultos</span></div>';
+    }).join('');
+  }
+
+  function render(inputId, outId){
+    var inp = document.getElementById(inputId), el = document.getElementById(outId);
+    if (!inp || !el) return;
+    var q = (inp.value || '').trim().toLowerCase();
+    if (!q){ el.innerHTML = '<div class="stock-hint"><div class="sh-icon">📦</div><div class="sh-text">Ingresá un código o descripción para buscar stock</div></div>'; return; }
+    var g = {}, orden = [];
+    STOCK_DATA.forEach(function(r){
+      if (String(r.articulo).toLowerCase().indexOf(q) < 0 && String(r.descripcion).toLowerCase().indexOf(q) < 0) return;
+      var k = String(r.articulo);
+      if (!g[k]){ g[k] = {cod:k, desc:r.descripcion, un:r.svUn||'', vivo:!!r.svVivo, b:0, u:0, uxb:r.svUxb||1, lotes:[]}; orden.push(k); }
+      g[k].b += Number(r.bultos)||0; g[k].u += Number(r.svU)||0;
+      if (!r.svVivo) g[k].lotes.push(r);
+    });
+    if (!orden.length){ el.innerHTML = '<div class="stock-empty">Sin resultados para "' + esc(q) + '"</div>'; return; }
+    var lista = orden.map(function(k){ return g[k]; }).sort(function(a,b){
+      var ta = a.b + a.u / a.uxb, tb = b.b + b.u / b.uxb;
+      if (ta > 0 && tb <= 0) return -1; if (ta <= 0 && tb > 0) return 1; return tb - ta;
+    });
+    el.innerHTML = lista.map(function(x){
+      var tot = fmt(x.b) + ' bultos' + (x.u ? '<small>+ ' + fmt(x.u) + ' unidades sueltas</small>' : '');
+      var cuerpo;
+      if (x.vivo){
+        var lv = lotesArchivo(x.cod).filter(function(l){ return l.bultos > 0 && l.vencimiento; });
+        cuerpo = lv.length ? '<details class="sv-det"><summary>📅 Ver vencimientos (último archivo de stock, ' + lv.length + (lv.length === 1 ? ' lote' : ' lotes') + ')</summary>' +
+          '<div class="sv-venc-tit">Chess no informa vencimientos: son los del último archivo cargado y pueden no coincidir con el stock de ahora.</div>' + htmlLotes(lv, '') + '</details>' : '';
+      } else if (INFO){
+        cuerpo = '<div class="sv-nota">No figura en el stock disponible de Chess: dato del último archivo.</div>' + htmlLotes(x.lotes, 'Vencimientos');
+      } else {
+        cuerpo = htmlLotes(x.lotes, 'Vencimientos');
+      }
+      return '<div class="stock-art-card"><div class="stock-art-header"><div><div class="art-code"># ' + esc(x.cod) + '</div><div class="art-desc">' + esc(x.desc) + '</div>' +
+        (x.un ? '<span class="sv-un">' + esc(x.un) + '</span>' : '') + '</div><div class="art-total sv-tot">' + tot + '</div></div>' + cuerpo + '</div>';
+    }).join('');
+  }
+
+  function barHtml(){
+    var cls = 'sv-bar', txt, btn = '<button type="button" data-svrefresh' + (cargando ? ' disabled' : '') + '>↻ Actualizar</button>';
+    if (cargando && !INFO){ cls += ' sv-load'; txt = '<b>Trayendo el stock de Chess…</b><span class="sv-sub">Mientras tanto se ve el último archivo cargado.</span>'; }
+    else if (INFO){ cls += cargando ? ' sv-load' : ' sv-ok'; txt = '<b>Stock en vivo desde Chess</b> · ' + esc(INFO.dep) + '<span class="sv-sub">Chess ' + esc(INFO.chess) + (cargando ? ' · actualizando…' : ' · se actualiza solo cada 2 minutos') + '</span>'; }
+    else if (estado === 'error'){ cls += ' sv-err'; txt = '<b>No se pudo conectar con Chess.</b> Se muestra el stock del último archivo cargado.<span class="sv-sub">' + esc(error) + '</span>'; }
+    else { txt = '<b>Stock del último archivo cargado</b>'; }
+    return '<div class="' + cls + '"><span class="sv-dot"></span><span class="sv-txt">' + txt + '</span>' + btn + '</div>';
+  }
+
+  function montarBarras(){
+    var pares = [['tabStock', 'stockSearch'], ['supViewStock', 'supStockSearch']];
+    pares.forEach(function(p){
+      var cont = document.getElementById(p[0]), inp = document.getElementById(p[1]);
+      if (!cont || !inp) return;
+      var bar = cont.querySelector('.sv-host');
+      if (!bar){
+        bar = document.createElement('div'); bar.className = 'sv-host';
+        var dentro = (p[0] === 'tabStock' && cont.querySelector('.wrap')) || cont;   /* arriba de todo: el ranking ABC también usa el dato en vivo */
+        dentro.insertBefore(bar, dentro.firstChild);
+      }
+      bar.innerHTML = barHtml();
+    });
+  }
+
+  function repintar(){
+    montarBarras();
+    try { if (document.getElementById('stockSearch')) window.renderStock(); } catch(e){}
+    try { if (document.getElementById('supStockSearch')) window.renderSupStock(); } catch(e){}
+    try { if (typeof renderAbcRankingStock === 'function') renderAbcRankingStock(); } catch(e){}
+    try { if (typeof renderAbcRankingSupStock === 'function') renderAbcRankingSupStock(); } catch(e){}
+  }
+
+  function cargar(){
+    var u = urlApi();
+    if (cargando || !u) { if (!u){ estado = 'error'; error = 'Falta la dirección del Apps Script.'; montarBarras(); } return; }
+    cargando = true; ultimoIntento = Date.now(); montarBarras();
+    var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var to = setTimeout(function(){ if (ctl) ctl.abort(); }, 25000);
+    fetch(u + '?action=getStock&t=' + Date.now(), ctl ? {signal: ctl.signal} : {})
+      .then(function(r){ return r.json(); })
+      .then(function(res){
+        if (!res || !res.ok || !res.data || !res.data.r) throw new Error((res && res.error) || 'respuesta sin datos');
+        aplicar(res.data); estado = 'ok'; error = '';
+      })
+      .catch(function(e){
+        estado = 'error';
+        var m = String(e && e.message || e);
+        error = /no reconocida/i.test(m) ? 'Falta instalar Stock.gs en el Apps Script (o implementar la versión nueva).' : (/abort/i.test(m) ? 'Chess tardó demasiado en responder.' : m);
+      })
+      .then(function(){ clearTimeout(to); cargando = false; repintar(); });
+  }
+
+  function visible(){
+    var t = document.getElementById('tabStock');
+    if (t && t.classList.contains('active')) return true;
+    var s = document.getElementById('supViewStock'), sup = document.getElementById('tabSup');
+    return !!(s && s.style.display === 'block' && (!sup || sup.classList.contains('active')));
+  }
+
+  document.addEventListener('click', function(ev){
+    var b = ev.target && ev.target.closest ? ev.target.closest('[data-svrefresh]') : null;
+    if (b){ ev.preventDefault(); cargar(); }
+  });
+
+  function iniciar(){
+    if (typeof STOCK_DATA === 'undefined' || !document.getElementById('stockSearch')) return false;
+    archivo();
+    window.renderStock = function(){ render('stockSearch', 'stockResults'); };
+    window.renderSupStock = function(){ render('supStockSearch', 'supStockResults'); };
+    setInterval(function(){
+      if (!visible()) return;
+      if (!document.querySelector('#tabStock .sv-host') || (document.getElementById('supStockSearch') && !document.querySelector('#supViewStock .sv-host'))) montarBarras();
+      if (!cargando && Date.now() - ultimoIntento > TTL) cargar();
+    }, 1500);
+    return true;
+  }
+  (function intentar(n){ if (!iniciar() && n < 40) setTimeout(function(){ intentar(n + 1); }, 500); })(0);
+})();
+</script>
+<!--STOCKVIVO:FIN-->
 </body>
 </html>
