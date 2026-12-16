@@ -15027,5 +15027,73 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 })();
 
 </script>
+<!--VRB:INICIO VRB_V3-->
+<style id="vrbStyle">.vrb-nota{font-size:.74rem;color:var(--muted,#6d665a);background:#f3efe7;border:1px dashed #d8cfc0;border-radius:8px;padding:6px 10px;margin:0 0 10px}</style>
+<script id="vrbPatch">
+/* ===== VR (Dashboard y Tabla): venta real desde la base de ventas "vta 4", no desde el archivo VR ===== */
+(function(){
+  if(typeof VR_DATA === "undefined" || !VR_DATA || !VR_DATA.metricas) return;
+  var B = null, aplicado = false;
+  var CATS = ["total_cvza", "ab_core", "core_value", "nabs", "ung", "vol_top", "agua", "total_match", "vinos"];
+  var PIL = {CERVEZA: "total_cvza", NABS: "nabs"};
+  function mesVr(){ var h = (VR_DATA.periodo || {}).hoy || ""; var m = h.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? m[3] + "-" + ("0" + m[2]).slice(-2) : ""; }
+  function mediana(a){ a = a.filter(function(x){ return isFinite(x); }).sort(function(x, y){ return x - y; }); if(!a.length) return null; var k = Math.floor(a.length / 2); return a.length % 2 ? a[k] : (a[k - 1] + a[k]) / 2; }
+  function r2(x){ return x == null || !isFinite(x) ? null : Math.round(x * 100) / 100; }
+  function setM(k, cat, v){ var m = VR_DATA.metricas[k]; if(!m){ m = VR_DATA.metricas[k] = {label: k, valores: {}}; } if(!m.valores) m.valores = {}; m.valores[cat] = v; }
+  function getM(k, cat){ var m = VR_DATA.metricas[k]; return m && m.valores ? m.valores[cat] : null; }
+  function serie(o){ var ks = Object.keys(o || {}).sort(); return {dias: ks, vals: ks.map(function(k){ return o[k]; })}; }
+  function calc(obj, real, dia, planif, mmaa){
+    var p = VR_DATA.periodo || {}, DT = Number(p.transcurridos) || 0, DL = Number(p.dias_laborales) || 0, DR = Number(p.dias_restantes) || 0;
+    var s = serie(dia), ayer = s.vals.length ? s.vals[s.vals.length - 1] : null;
+    var tend = obj && DT ? real / DT * DL / obj * 100 : null, tendHl = tend != null ? tend / 100 * obj : null, mn = DR ? (obj - real) / DR : null;
+    return {real: r2(real), ayer: r2(ayer), media: r2(mediana(s.vals)), alc: obj ? r2(real / obj * 100) : null, tend: r2(tend), tendHl: r2(tendHl), mn: r2(mn),
+      vsPlanif: planif ? r2(ayer / planif * 100) : null, planifVsMn: mn ? r2(planif / mn * 100) : null, proy: (mmaa && tendHl) ? r2(-(mmaa / tendHl - 1) * 100) : null};
+  }
+  function aplicar(){
+    if(!B || aplicado || B.mes !== mesVr()) return false;
+    CATS.forEach(function(k){
+      var c = B.cats && B.cats[k]; if(!c) return;
+      var obj = Number(getM("objetivos_hl", k)) || 0, planif = Number(getM("planificacion", k)) || 0, mmaa = Number(getM("mmaa_hl", k)) || 0;
+      var x = calc(obj, c.real, c.dia, planif, mmaa);
+      setM("venta_real", k, x.real); setM("alcance_hl", k, x.alc); setM("vr_diaria", k, x.ayer); setM("mn", k, x.mn);
+      setM("tendencia", k, x.tend); setM("tendencia_hl", k, x.tendHl); setM("media_real", k, x.media);
+      if(mmaa) setM("proyectado_vs_tendencia", k, x.proy);
+      if(planif){ setM("vr_vs_planificacion", k, x.vsPlanif); setM("planificacion_vs_media", k, x.planifVsMn); }
+    });
+    function pilares(lista, supKey){
+      (lista || []).forEach(function(pl){
+        var P = String(pl.pilar || "").toUpperCase(), k = PIL[P]; if(!k || !B.cats[k]) return;
+        var fuente = supKey ? ((B.sup && B.sup[supKey] && B.sup[supKey][P]) || null) : B.cats[k]; if(!fuente) return;
+        var x = calc(Number(pl.objetivo) || 0, fuente.real, fuente.dia, Number(pl.planificacion) || 0);
+        pl.venta_real = x.real; pl.venta_dia_ant = x.ayer; pl.tendencia = x.tend; pl.media = x.mn; pl.alcance = x.alc;
+        if(pl.planificacion){ pl.venta_vs_planif = x.vsPlanif; pl.media_vs_planif = x.planifVsMn; }
+        if(supKey) return;   // en el panel propio de cada supervisor los vendedores son promotores: quedan como vienen del VR
+        (pl.vendedores || []).forEach(function(v){
+          var su = B.sup && B.sup[String(v.nombre || "").toUpperCase()]; var d = su && su[String(pl.pilar).toUpperCase()]; if(!d) return;
+          var y = calc(Number(v.objetivo) || 0, d.real, d.dia, Number(v.planificacion) || 0);
+          v.venta_real = y.real; v.venta_dia_ant = y.ayer; v.tendencia = y.tend; v.media = y.mn; v.alcance = y.alc;
+          if(v.planificacion){ v.venta_vs_planif = y.vsPlanif; v.media_vs_planif = y.planifVsMn; }
+        });
+      });
+    }
+    if(VR_DATA.jefe_ventas) pilares(VR_DATA.jefe_ventas.pilares);
+    Object.keys(VR_DATA.supervisores || {}).forEach(function(s){ var S = String(s).toUpperCase(), sk = S.indexOf("SANS") !== -1 ? "SANS" : (S.indexOf("GUILLEN") !== -1 ? "GUILLEN" : ""); if(sk) pilares((VR_DATA.supervisores[s] || {}).pilares, sk); });
+    aplicado = true;
+    return true;
+  }
+  function nota(){
+    var el = document.getElementById("vrVentaContent"); if(!el || !aplicado || el.querySelector(".vrb-nota")) return;
+    var d = document.createElement("div"); d.className = "vrb-nota";
+    d.innerHTML = "📒 Venta real de la <b>base de ventas</b> (" + (B.base || "vta 4") + ") al <b>" + (B.ult || "").split("-").reverse().slice(0, 2).join("/") + "</b> · objetivos, planificación y MMAA del VR · actualizado " + (B.act || "");
+    el.insertBefore(d, el.firstChild);
+  }
+  function rer(){ try{ if(typeof renderSupVr === "function") renderSupVr(); }catch(x){} try{ if(document.getElementById("vrModoDashBtn") && document.getElementById("vrModoDashBtn").classList.contains("active") && typeof window.vrDashRender === "function") window.vrDashRender(); }catch(x){} nota(); }
+  var el0 = document.getElementById("vrVentaContent");
+  if(el0 && typeof MutationObserver !== "undefined") new MutationObserver(function(){ nota(); }).observe(el0, {childList: true});
+  fetch("vrb.json?v=" + Date.now(), {cache: "no-store"}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if(!j) return; B = j; if(aplicar()) rer(); }).catch(function(){});
+})();
+
+</script>
+<!--VRB:FIN-->
 </body>
 </html>
