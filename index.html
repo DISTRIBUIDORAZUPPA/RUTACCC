@@ -15095,9 +15095,10 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 
 </script>
 <!--VRB:FIN-->
-<!--TSPDF:INICIO TSPDF_V1-->
+
+<!--TSPDF:INICIO TSPDF_V2-->
 <script id="tspdfPatch">
-/* ===== Trade Spend › Descentralizadas: elegir varias acciones, filtrar y descargar PDF (TSPDF_V1) ===== */
+/* ===== Trade Spend › Descentralizadas: elegir varias acciones, filtrar y descargar PDF (TSPDF_V2) ===== */
 (function(){
   if(typeof window.renderTsDescentralizadasObjetivo !== "function") return;
   var SEL = {}, SOLO = false, BUSCA = "", CLI = false, ocupado = false;
@@ -15115,7 +15116,7 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
     var c = cols(p), td = tr.children;
     function g(n){ var i = c[n]; return i == null ? "" : txt(td[i]); }
     return { cod: cod(tr), estado: g("estado"), accion: g("acción"), producto: g("producto"), vigencia: g("vigencia"), ts: g("ts total"), pz: g("% zuppa"), pc: g("% cmq"),
-      oz: g("obj $ zuppa"), oc: g("obj $ cmq"), gasto: g("ts gastado"), bultos: g("bultos"), resta: g("resta"), cons: g("% consumido") };
+      oz: g("obj $ zuppa"), oc: g("obj $ cmq"), gasto: g("ts gastado"), bultos: g("bultos"), resta: g("resta"), cons: g("% consumido"), gz: g("gasto zuppa"), gc: g("gasto cmq") };
   }
   var st = document.createElement("style"); st.id = "tspdfStyle";
   st.textContent = ".tspdf-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;padding:8px 10px;background:#fff;border:1px solid #e7dfd2;border-radius:10px;font-size:.8rem}" +
@@ -15148,11 +15149,33 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
     b.querySelector(".tspdf-q").value = BUSCA; b.querySelector(".tspdf-cli").checked = CLI;
     return b;
   }
+  function pctZ(c, tr, p){
+    var o = (typeof DESCENTRALIZADAS_OBJ_DATA !== "undefined" ? DESCENTRALIZADAS_OBJ_DATA : []).filter(function(x){ return x.codigo === c; })[0];
+    if(o && o.tsTotal > 0 && (o._pz != null || !o._agr)) return o.objZuppa / o.tsTotal;
+    var i = cols(p)["% zuppa"], v = i == null ? null : num(txt(tr.children[i]));
+    return v == null ? null : v / 100;
+  }
+  function columnas(p){
+    var ths = p.querySelectorAll("thead th"), ig = -1;
+    Array.prototype.forEach.call(ths, function(th, i){ if(th.textContent.trim() === "TS Gastado") ig = i; });
+    if(ig === -1) return;
+    if(!p.querySelector("th.tspdf-gz")) ths[ig].insertAdjacentHTML("afterend", '<th class="tspdf-gz" title="TS gastado × % Zuppa">Gasto Zuppa</th><th class="tspdf-gc" title="TS gastado × % CMQ">Gasto CMQ</th>');
+    filas(p).concat(Array.prototype.slice.call(p.querySelectorAll("tbody tr"))).forEach(function(tr){
+      if(tr.querySelector("td.tspdf-gz") || !tr.children[ig]) return;
+      tr.children[ig].insertAdjacentHTML("afterend", '<td class="tspdf-gz" style="white-space:nowrap">—</td><td class="tspdf-gc" style="white-space:nowrap">—</td>');
+    });
+    filas(p).forEach(function(tr){
+      var c = cod(tr), z = pctZ(c, tr, p), gi = cols(p)["ts gastado"], g = gi == null ? null : num(txt(tr.children[gi]));
+      var a = tr.querySelector("td.tspdf-gz"), b = tr.querySelector("td.tspdf-gc");
+      setT(a, z == null || g == null ? "—" : $n(g * z)); setT(b, z == null || g == null ? "—" : $n(g * (1 - z)));
+    });
+  }
   function aplicar(){
     var p = panel(); if(!p || ocupado) return; ocupado = true;
     try {
       var b = barra(p); if(!b){ return; }
-      var q = BUSCA.trim().toUpperCase(), n = 0, ts = 0, g = 0;
+      columnas(p);
+      var q = BUSCA.trim().toUpperCase(), n = 0, ts = 0, g = 0, gz = 0, gc = 0, vn = 0, vts = 0, vg = 0, vz = 0, vc = 0;
       filas(p).forEach(function(tr){
         var c = cod(tr), cc = tr.querySelector("td.tsdescCod"), x = cc.querySelector("input.tspdf-x");
         if(!x){ x = document.createElement("input"); x.type = "checkbox"; x.className = "tspdf-x"; x.title = "Marcar para filtrar / descargar";
@@ -15161,12 +15184,15 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
         x.checked = !!SEL[c]; tr.classList.toggle("tspdf-sel", !!SEL[c]);
         var ve = (!SOLO || SEL[c]) && (!q || tr.textContent.toUpperCase().indexOf(q) !== -1);
         tr.style.display = ve ? "" : "none";
-        if(SEL[c]){ n++; var f = fila(p, tr), a = num(f.ts), gg = num(f.gasto); if(a) ts += a; if(gg) g += gg; }
+        var f = fila(p, tr), a = num(f.ts) || 0, gg = num(f.gasto) || 0, zz = num(f.gz) || 0, cm = num(f.gc) || 0;
+        if(SEL[c]){ n++; ts += a; g += gg; gz += zz; gc += cm; }
+        if(ve){ vn++; vts += a; vg += gg; vz += zz; vc += cm; }
       });
       b.querySelector(".tspdf-solo").classList.toggle("on", SOLO);
       setT(b.querySelector(".tspdf-solo"), SOLO ? "👁 Ver todas" : "👁 Ver solo las marcadas");
       setT(b.querySelector(".tspdf-pdf"), "⬇️ Descargar PDF" + (n ? " (" + n + ")" : " (todas las visibles)"));
-      setH(b.querySelector(".tspdf-tot"), n ? ("<b>" + n + (n === 1 ? " acción marcada" : " acciones marcadas") + "</b> · TS total <b>" + $n(ts) + "</b> · gastado <b>" + $n(g) + "</b> · resta <b>" + $n(ts - g) + "</b>" + (ts ? " · <b>" + (g / ts * 100).toFixed(0) + "%</b> consumido" : "")) : "Marcá las acciones con el cuadradito ☐ al lado del código. Si no marcás ninguna, el PDF lleva todas las que se ven.");
+      var res = function(k, T, G, Z, C){ return "<b>" + k + "</b> · TS total <b>" + $n(T) + "</b> · gastado <b>" + $n(G) + "</b> (Zuppa <b>" + $n(Z) + "</b> · CMQ <b>" + $n(C) + "</b>) · resta <b>" + $n(T - G) + "</b>" + (T ? " · <b>" + (G / T * 100).toFixed(0) + "%</b> consumido" : ""); };
+      setH(b.querySelector(".tspdf-tot"), n ? res(n + (n === 1 ? " acción marcada" : " acciones marcadas"), ts, g, gz, gc) : res(vn + (vn === 1 ? " acción" : " acciones") + " en pantalla", vts, vg, vz, vc) + " — marcá con ☐ para elegir cuáles van al PDF.");
     } finally { ocupado = false; }
   }
   function cargar(src){ return new Promise(function(ok, mal){ var s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = mal; document.head.appendChild(s); }); }
@@ -15182,7 +15208,7 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
     var btn = p.querySelector(".tspdf-pdf"); if(btn){ btn.disabled = true; btn.textContent = "⏳ Armando PDF…"; }
     libs().then(function(){ armar(lista); }).catch(function(){ imprimir(lista); }).then(function(){ if(btn) btn.disabled = false; aplicar(); });
   }
-  function totales(lista){ var ts = 0, g = 0, b = 0, hb = false; lista.forEach(function(f){ ts += num(f.ts) || 0; g += num(f.gasto) || 0; var x = num(f.bultos); if(x != null){ b += x; hb = true; } }); return { ts: ts, g: g, r: ts - g, pct: ts ? g / ts * 100 : null, b: hb ? b : null }; }
+  function totales(lista){ var ts = 0, g = 0, b = 0, hb = false, gz = 0, gc = 0; lista.forEach(function(f){ ts += num(f.ts) || 0; g += num(f.gasto) || 0; gz += num(f.gz) || 0; gc += num(f.gc) || 0; var x = num(f.bultos); if(x != null){ b += x; hb = true; } }); return { gz: gz, gc: gc, ts: ts, g: g, r: ts - g, pct: ts ? g / ts * 100 : null, b: hb ? b : null }; }
   function clientes(codigo){ var a = ((typeof TRADE_SPEND_DATA !== "undefined" && TRADE_SPEND_DATA.acciones) || []).filter(function(x){ return x.codigo === codigo; })[0]; return a ? (a.clientes || []).slice().sort(function(x, y){ return (y.gasto || 0) - (x.gasto || 0); }) : []; }
   function titulo(){ var m = (p0 = panel()) && p0.querySelector(".sup-note"); var mm = m && m.textContent.match(/vigentes en (\w+)/); return "Acciones descentralizadas" + (mm ? " — " + mm[1] : ""); }
   var p0;
@@ -15194,25 +15220,26 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
     doc.setTextColor(240, 194, 75); doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.text(titulo().toUpperCase(), 10, 9);
     doc.setTextColor(220, 220, 220); doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
     doc.text("Distribuidora Zuppa · Trade Spend · " + lista.length + (lista.length === 1 ? " acción" : " acciones") + (periodo() ? " · " + periodo() : "") + " · generado " + hoy(), 10, 15.5);
-    var y = 26, cajas = [["TS TOTAL", $n(T.ts)], ["TS GASTADO", $n(T.g)], ["RESTA", $n(T.r)], ["% CONSUMIDO", T.pct == null ? "—" : T.pct.toFixed(0) + "%"]];
+    var y = 26, cajas = [["TS TOTAL", $n(T.ts)], ["TS GASTADO", $n(T.g)], ["GASTO ZUPPA", $n(T.gz)], ["GASTO CMQ", $n(T.gc)], ["RESTA", $n(T.r)], ["% CONSUMIDO", T.pct == null ? "—" : T.pct.toFixed(0) + "%"]];
     if(T.b != null) cajas.push(["BULTOS", Math.round(T.b).toLocaleString("es-AR")]);
     var cw = (W - 20 - (cajas.length - 1) * 4) / cajas.length;
     cajas.forEach(function(c, i){ var x = 10 + i * (cw + 4); doc.setFillColor(247, 243, 236); doc.setDrawColor(216, 207, 192); doc.roundedRect(x, y, cw, 14, 2, 2, "FD");
-      doc.setTextColor(120, 110, 95); doc.setFontSize(7); doc.text(c[0], x + 3, y + 5); doc.setTextColor(27, 29, 42); doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.text(c[1], x + 3, y + 11.5); doc.setFont("helvetica", "normal"); });
+      doc.setTextColor(120, 110, 95); doc.setFontSize(7); doc.text(c[0], x + 3, y + 5); doc.setTextColor(27, 29, 42); doc.setFont("helvetica", "bold"); doc.setFontSize(cajas.length > 5 ? 10.5 : 12); doc.text(c[1], x + 3, y + 11.5); doc.setFont("helvetica", "normal"); });
     var hb = lista.some(function(f){ return f.bultos; });
-    var head = ["Estado", "Código", "Acción", "Producto", "Vigencia", "TS total", "% Zup", "% CMQ", "Obj $ Zuppa", "Obj $ CMQ", "TS gastado"].concat(hb ? ["Bultos"] : []).concat(["Resta", "% cons."]);
+    var head = ["Estado", "Código", "Acción", "Producto", "Vigencia", "TS total", "% Zup", "% CMQ", "Obj $ Zuppa", "Obj $ CMQ", "TS gastado", "Gasto Zuppa", "Gasto CMQ"].concat(hb ? ["Bultos"] : []).concat(["Resta", "% cons."]);
     var body = [];
     lista.forEach(function(f){
-      body.push([f.estado.replace(/[^\wÁÉÍÓÚáéíóúñÑ ]/g, "").trim(), f.cod, f.accion, f.producto || "—", f.vigencia, f.ts, f.pz, f.pc, f.oz, f.oc, f.gasto].concat(hb ? [f.bultos] : []).concat([f.resta, f.cons]));
+      body.push([f.estado.replace(/[^\wÁÉÍÓÚáéíóúñÑ ]/g, "").trim(), f.cod, f.accion, f.producto || "—", f.vigencia, f.ts, f.pz, f.pc, f.oz, f.oc, f.gasto, f.gz, f.gc].concat(hb ? [f.bultos] : []).concat([f.resta, f.cons]));
     });
-    var cons = head.length - 1, est = 0;
-    doc.autoTable({ startY: y + 19, head: [head], body: body, theme: "grid", styles: { fontSize: 7.3, cellPadding: 1.6, lineColor: [225, 218, 205], lineWidth: .2, valign: "middle" },
+    var cons = head.length - 1, est = 0, pegar = function(r){ return r.map(function(v){ return String(v == null ? "" : v).replace(/\$\s+/g, "$"); }); };
+    body = body.map(pegar);
+    doc.autoTable({ startY: y + 19, head: [head], body: body, theme: "grid", styles: { fontSize: 6.8, cellPadding: 1.6, lineColor: [225, 218, 205], lineWidth: .2, valign: "middle" },
       headStyles: { fillColor: [27, 29, 42], textColor: [240, 194, 75], fontSize: 7, halign: "center" },
-      columnStyles: { 2: { cellWidth: 52 }, 3: { cellWidth: 36 } },
+      columnStyles: { 2: { cellWidth: 44 }, 3: { cellWidth: 30 } },
       didParseCell: function(d){ if(d.section !== "body") return; if(d.column.index >= 5 && d.column.index !== 2) d.cell.styles.halign = "right";
         var s = String(d.row.raw[est]); var col = /Superado/.test(s) ? [220, 38, 38] : /Avanzado/.test(s) ? [217, 119, 6] : /OK/.test(s) ? [22, 163, 74] : null;
         if(col && (d.column.index === est || d.column.index === cons || d.column.index === cons - 1)){ d.cell.styles.textColor = col; d.cell.styles.fontStyle = "bold"; } },
-      foot: [["", "", "TOTAL", "", "", $n(T.ts), "", "", "", "", $n(T.g)].concat(hb ? [T.b == null ? "" : Math.round(T.b).toLocaleString("es-AR")] : []).concat([$n(T.r), T.pct == null ? "" : T.pct.toFixed(0) + "%"])],
+      foot: [pegar(["", "", "TOTAL", "", "", $n(T.ts), "", "", "", "", $n(T.g), $n(T.gz), $n(T.gc)].concat(hb ? [T.b == null ? "" : Math.round(T.b).toLocaleString("es-AR")] : []).concat([$n(T.r), T.pct == null ? "" : T.pct.toFixed(0) + "%"]))],
       footStyles: { fillColor: [243, 239, 231], textColor: [27, 29, 42], fontStyle: "bold", halign: "right" }, margin: { left: 10, right: 10 } });
     if(CLI){
       lista.forEach(function(f){
@@ -15231,8 +15258,8 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
   }
   function imprimir(lista){
     var T = totales(lista), w = window.open("", "_blank"); if(!w){ alert("Permití las ventanas emergentes para descargar el PDF."); return; }
-    var rows = lista.map(function(f){ return "<tr><td>" + e(f.estado) + "</td><td>" + e(f.cod) + "</td><td>" + e(f.accion) + "</td><td>" + e(f.producto) + "</td><td>" + e(f.vigencia) + "</td><td>" + e(f.ts) + "</td><td>" + e(f.gasto) + "</td><td>" + e(f.resta) + "</td><td>" + e(f.cons) + "</td></tr>"; }).join("");
-    w.document.write('<html><head><title>' + e(titulo()) + '</title><style>body{font-family:Arial;font-size:11px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px}th{background:#1b1d2a;color:#f0c24b}</style></head><body><h2>' + e(titulo()) + '</h2><p>TS total ' + $n(T.ts) + ' · gastado ' + $n(T.g) + ' · resta ' + $n(T.r) + '</p><table><tr><th>Estado</th><th>Código</th><th>Acción</th><th>Producto</th><th>Vigencia</th><th>TS total</th><th>TS gastado</th><th>Resta</th><th>% cons.</th></tr>' + rows + '</table><script>setTimeout(function(){print()},300)<\/script></body></html>');
+    var rows = lista.map(function(f){ return "<tr><td>" + e(f.estado) + "</td><td>" + e(f.cod) + "</td><td>" + e(f.accion) + "</td><td>" + e(f.producto) + "</td><td>" + e(f.vigencia) + "</td><td>" + e(f.ts) + "</td><td>" + e(f.gasto) + "</td><td>" + e(f.gz) + "</td><td>" + e(f.gc) + "</td><td>" + e(f.resta) + "</td><td>" + e(f.cons) + "</td></tr>"; }).join("");
+    w.document.write('<html><head><title>' + e(titulo()) + '</title><style>body{font-family:Arial;font-size:11px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px}th{background:#1b1d2a;color:#f0c24b}</style></head><body><h2>' + e(titulo()) + '</h2><p>TS total ' + $n(T.ts) + ' · gastado ' + $n(T.g) + ' (Zuppa ' + $n(T.gz) + ' · CMQ ' + $n(T.gc) + ') · resta ' + $n(T.r) + '</p><table><tr><th>Estado</th><th>Código</th><th>Acción</th><th>Producto</th><th>Vigencia</th><th>TS total</th><th>TS gastado</th><th>Gasto Zuppa</th><th>Gasto CMQ</th><th>Resta</th><th>% cons.</th></tr>' + rows + '</table><script>setTimeout(function(){print()},300)<\/script></body></html>');
     w.document.close();
   }
   var orig = window.renderTsDescentralizadasObjetivo;
