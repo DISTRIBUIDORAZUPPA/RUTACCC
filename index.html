@@ -15205,7 +15205,8 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 </script>
 <!--TSPDF:FIN-->
 
-<!--VRB:INICIO VRB_V5-->
+
+<!--VRB:INICIO VRB_V6-->
 <style id="vrbStyle">.vrb-nota{font-size:.74rem;color:var(--muted,#6d665a);background:#f3efe7;border:1px dashed #d8cfc0;border-radius:8px;padding:6px 10px;margin:0 0 10px}</style>
 <script id="vrbPatch">
 /* ===== VR (Dashboard y Tabla): venta real desde la base de ventas "vta 4", no desde el archivo VR ===== */
@@ -15229,11 +15230,11 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
   }
   function aplicar(){
     if(!B || aplicado || B.mes !== mesVr()) return false;
-    // Días transcurridos: días con venta cargada en la base + 1 (con la venta del 16 pegada, el 17 ya cuenta).
+    // Días transcurridos = días con venta en la base (la fecha de la base es la de entrega: la venta del 16 figura el 17).
     var per = VR_DATA.periodo || (VR_DATA.periodo = {}), dl = Number(per.dias_laborales) || 0, fs = {};
     Object.keys(B.cats || {}).forEach(function(k){ Object.keys(B.cats[k].dia || {}).forEach(function(f){ if(f.slice(0, 7) === B.mes) fs[f] = 1; }); });
     var nd = Object.keys(fs).length;
-    if(nd && dl){ var dt = Math.min(dl, nd + 1); per.transcurridos_vr = per.transcurridos; per.transcurridos = dt; per.dias_restantes = dl - dt; }
+    if(nd && dl){ var dt = Math.min(dl, nd); per.transcurridos_vr = per.transcurridos; per.transcurridos = dt; per.dias_restantes = dl - dt; }
     ["marketplace", "spirits"].forEach(function(k){
       var obj = Number(getM("objetivos_hl", k)) || 0, real = Number(getM("venta_real", k)) || 0; if(!obj) return;
       var x = calc(obj, real, {}, 0, Number(getM("mmaa_hl", k)) || 0);
