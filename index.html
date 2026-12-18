@@ -15381,5 +15381,134 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 
 </script>
 <!--TSPDF:FIN-->
+<script id="sabanaBuscaPatch">
+/* ===== Sábana · "🔎 Buscar por producto" (bloque aparte; se saca con sabanaBuscadorQuitar) ===== */
+(function(){
+  var J = null, bajando = false, abierto = false;
+  var st = {q: "", art: "", desde: "", hasta: ""};
+  function e(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function fN(n, d){ return Number(n || 0).toLocaleString("es-AR", {maximumFractionDigits: d == null ? 2 : d}); }
+  function fM(n){ return "$ " + fN(Math.round(n || 0), 0); }
+  function cap(s){ return String(s || "").toLowerCase().replace(/(^|\s)\S/g, function(m){ return m.toUpperCase(); }); }
+  function norm(s){ return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase(); }
+  function num(s){ s = String(s || "").trim().replace(",", "."); return s === "" || isNaN(Number(s)) ? null : Number(s); }
+  function webApp(){ var u = ""; Array.prototype.some.call(document.scripts, function(s){ var m = (s.textContent || "").match(/https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec/); if (m) { u = m[0]; return true; } return false; }); return u; }
+  function bajar(){
+    if (bajando) return; bajando = true;
+    var gh = function(){ return fetch("sabana.json?t=" + Date.now(), {cache: "no-store"}).then(function(r){ return r.json(); }); };
+    var u = webApp();
+    (u ? fetch(u + "?action=getSabana&t=" + Date.now()).then(function(r){ return r.json(); }).then(function(x){ if (!x || !x.ok || !x.data) throw 0; return x.data; }).catch(gh) : gh())
+      .then(function(j){ J = j; pintar(); }).catch(function(){}).then(function(){ bajando = false; });
+  }
+  /* Artículos que coinciden con lo escrito (código o nombre; todas las palabras) */
+  function candidatos(){
+    var q = norm(st.q).trim(); if (!q) return [];
+    var pal = q.split(/\s+/), qd = q.replace(/\D/g, "");
+    var usados = {}; (J.L || []).forEach(function(x){ usados[x[3]] = 1; });
+    return Object.keys(J.arts || {}).filter(function(a){
+      if (!usados[a]) return false;
+      if (/^\d+$/.test(q)) return a.indexOf(q) >= 0 || Number(a) === Number(qd);
+      var t = norm(a + " " + J.arts[a]);
+      return pal.every(function(p){ return t.indexOf(p) >= 0; });
+    }).sort(function(a, b){ return J.arts[a].localeCompare(J.arts[b]); });
+  }
+  function filtrosVista(){
+    var sv = document.querySelector("#sbRoot #sbVend"), ss = document.querySelector("#sbRoot #sbSup");
+    return {vend: sv ? sv.value : "", sup: ss ? ss.value : ""};
+  }
+  function resultados(){
+    var cands = candidatos(); if (!cands.length) return {cands: cands, filas: []};
+    var arts = st.art && cands.indexOf(st.art) >= 0 ? [st.art] : cands, setA = {};
+    arts.forEach(function(a){ setA[a] = 1; });
+    var f = filtrosVista(), m = {};
+    (J.L || []).forEach(function(x){
+      if (!setA[x[3]]) return;
+      if (f.vend && x[0] !== f.vend) return;
+      if (f.sup && ((J.V[x[0]] || [])[1] || "") !== f.sup) return;
+      var k = x[1] + "|" + x[3], r = (m[k] = m[k] || {v: x[0], cli: x[1], art: x[3], b: 0, fin: 0, peds: {}});
+      r.b += x[4]; r.fin += x[7]; r.peds[x[2]] = 1;
+    });
+    var d = num(st.desde), h = num(st.hasta);
+    var filas = Object.keys(m).map(function(k){ return m[k]; }).filter(function(r){
+      if (r.b <= 0) return false;
+      if (d != null && r.b < d - 1e-9) return false;
+      if (h != null && r.b > h + 1e-9) return false;
+      return true;
+    }).sort(function(a, b){ var na = (J.V[a.v] || [a.v])[0], nb = (J.V[b.v] || [b.v])[0]; return na.localeCompare(nb) || b.b - a.b; });
+    return {cands: cands, filas: filas};
+  }
+  function htmlResultados(){
+    if (!norm(st.q).trim()) return '<p class="sb-muted" style="margin:0 0 12px">Escribí el código o el nombre del artículo (por ejemplo <b>7026</b> o <b>quilmes 1000</b>).</p>';
+    var r = resultados();
+    if (!r.cands.length) return '<p class="sb-muted" style="margin:0 0 12px">Ningún artículo de esta entrega coincide con “' + e(st.q) + '”.</p>';
+    var conV = !filtrosVista().vend, varios = !st.art && r.cands.length > 1;
+    var cl = {}, tb = 0; r.filas.forEach(function(x){ cl[x.cli] = 1; tb += x.b; });
+    var head = '<p style="margin:0 0 8px;font-size:13px"><b>' + Object.keys(cl).length + "</b> clientes · <b>" + fN(tb) + "</b> bultos" + (num(st.desde) != null || num(st.hasta) != null ? ' <span class="sb-muted">· entre ' + (num(st.desde) != null ? fN(num(st.desde)) : "0") + " y " + (num(st.hasta) != null ? fN(num(st.hasta)) : "∞") + " bultos por cliente y artículo</span>" : "") + "</p>";
+    if (!r.filas.length) return head + '<p class="sb-muted" style="margin:0 0 12px">Nadie lo pidió en ese rango.</p>';
+    var filas = r.filas.map(function(x){ var c = J.clis[x.cli] || [x.cli, ""];
+      return "<tr>" + (conV ? "<td>" + e(cap((J.V[x.v] || [x.v])[0])) + "</td>" : "") + "<td>" + e(cap(c[0])) + ' <span class="sb-muted sb-mono">' + e(x.cli) + "</span></td><td>" + e(cap(c[1])) + "</td>" +
+        (varios ? '<td><span class="sb-mono sb-muted">' + e(x.art) + "</span> " + e(J.arts[x.art] || "") + "</td>" : "") +
+        '<td class="sb-mono">' + Object.keys(x.peds).join(", ") + '</td><td class="n">' + fN(x.b) + '</td><td class="n">' + fM(x.fin) + "</td></tr>"; }).join("");
+    return head + '<div class="sb-tbl" style="margin:0 0 12px"><table><thead><tr>' + (conV ? "<th>Promotor</th>" : "") + "<th>Cliente</th><th>Subcanal</th>" + (varios ? "<th>Artículo</th>" : "") + '<th>Pedido</th><th class="n">Bultos</th><th class="n">Total</th></tr></thead><tbody>' + filas + "</tbody></table></div>";
+  }
+  function htmlOpciones(){
+    var cands = candidatos();
+    if (cands.length < 2) return "";
+    return '<option value="">Todos los que coinciden (' + cands.length + ")</option>" + cands.map(function(a){ return '<option value="' + e(a) + '"' + (a === st.art ? " selected" : "") + ">" + e(a + " · " + J.arts[a]) + "</option>"; }).join("");
+  }
+  function html(){
+    var ops = htmlOpciones();
+    return '<details class="sb-fold sb-noprint" id="sbBus"' + (abierto ? " open" : "") + ' style="margin:0 0 14px"><summary>🔎 Buscar por producto <span class="sb-muted" style="font-weight:400;font-size:12px">código o nombre · rango de bultos</span><span class="sb-ver sb-muted">ver ▾</span></summary>' +
+      '<div class="sb-ctrl" style="margin:0 0 10px">' +
+        '<input id="sbBusQ" type="search" placeholder="Código o nombre (ej. 7026, stella 975)" value="' + e(st.q) + '" style="font:inherit;border:1px solid var(--sb-line);border-radius:8px;padding:8px 10px;min-width:240px;flex:1 1 240px;background:var(--sb-paper);color:var(--sb-ink)">' +
+        '<select id="sbBusArt"' + (ops ? "" : ' style="display:none"') + ">" + ops + "</select>" +
+        '<label class="sb-muted" style="font-size:13px">Bultos desde <input id="sbBusD" inputmode="decimal" value="' + e(st.desde) + '" style="width:64px;font:inherit;border:1px solid var(--sb-line);border-radius:8px;padding:7px 8px"></label>' +
+        '<label class="sb-muted" style="font-size:13px">hasta <input id="sbBusH" inputmode="decimal" value="' + e(st.hasta) + '" style="width:64px;font:inherit;border:1px solid var(--sb-line);border-radius:8px;padding:7px 8px"></label>' +
+        '<button type="button" class="sb-btn" id="sbBusX">Limpiar</button><button type="button" class="sb-btn" id="sbBusXls">⬇ Excel</button>' +
+      '</div><div id="sbBusRes">' + htmlResultados() + "</div></details>";
+  }
+  function actualizarRes(){
+    var root = document.getElementById("sbRoot"); if (!root) return;
+    var res = root.querySelector("#sbBusRes"), sel = root.querySelector("#sbBusArt");
+    if (sel) { var ops = htmlOpciones(); sel.innerHTML = ops; sel.style.display = ops ? "" : "none"; }
+    if (res) res.innerHTML = htmlResultados();
+  }
+  function excel(){
+    var r = resultados(); if (!r.filas.length) { alert("No hay resultados para bajar."); return; }
+    var filas = r.filas.map(function(x){ var c = J.clis[x.cli] || [x.cli, ""]; return {"Fecha entrega": J.fecha, "Promotor": cap((J.V[x.v] || [x.v])[0]), "Supervisor": cap((J.V[x.v] || [])[1] || ""), "Cód. cliente": x.cli, "Cliente": c[0], "Subcanal": c[1], "Cód. artículo": x.art, "Artículo": J.arts[x.art] || "", "Pedido": Object.keys(x.peds).join(", "), "Bultos": x.b, "Total": Math.round(x.fin)}; });
+    var hacer = function(){ var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(filas), "Producto"); XLSX.writeFile(wb, "Sabana_" + J.fecha.replace(/\//g, "-") + "_producto.xlsx"); };
+    if (window.XLSX) return hacer();
+    var s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; s.onload = hacer; s.onerror = function(){ alert("No se pudo cargar el generador de Excel."); }; document.head.appendChild(s);
+  }
+  var pintando = false;
+  function pintar(){
+    var root = document.getElementById("sbRoot"); if (!root || !J || pintando) return;
+    var ancla = root.querySelector("#sbQS") || root.querySelector(".sb-head"); if (!ancla) return;
+    pintando = true;
+    var foco = document.activeElement && document.activeElement.id, pos = foco && document.activeElement.selectionStart;
+    var viejo = root.querySelector("#sbBus"); if (viejo) viejo.remove();
+    ancla.insertAdjacentHTML("afterend", html());
+    var d = root.querySelector("#sbBus");
+    d.addEventListener("toggle", function(){ abierto = d.open; });
+    var q = d.querySelector("#sbBusQ"), sel = d.querySelector("#sbBusArt"), de = d.querySelector("#sbBusD"), ha = d.querySelector("#sbBusH");
+    q.addEventListener("input", function(){ st.q = q.value; st.art = ""; actualizarRes(); });
+    sel.addEventListener("change", function(){ st.art = sel.value; actualizarRes(); });
+    de.addEventListener("input", function(){ st.desde = de.value; actualizarRes(); });
+    ha.addEventListener("input", function(){ st.hasta = ha.value; actualizarRes(); });
+    d.querySelector("#sbBusX").onclick = function(){ st = {q: "", art: "", desde: "", hasta: ""}; pintar(); };
+    d.querySelector("#sbBusXls").onclick = excel;
+    if (foco && /^sbBus/.test(foco)) { var el = document.getElementById(foco); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (x) {} } }
+    pintando = false;
+  }
+  function iniciar(){
+    var root = document.getElementById("sbRoot"); if (!root) return setTimeout(iniciar, 1500);
+    new MutationObserver(function(){ if (!pintando && !root.querySelector("#sbBus")) pintar(); }).observe(root, {childList: true});
+    document.addEventListener("change", function(ev){ if (ev.target && (ev.target.id === "sbVend" || ev.target.id === "sbSup")) setTimeout(pintar, 60); });
+    bajar(); setInterval(bajar, 5 * 60 * 1000);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
+})();
+
+</script>
 </body>
 </html>
