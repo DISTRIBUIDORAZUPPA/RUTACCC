@@ -15510,5 +15510,121 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 })();
 
 </script>
+<!--CNCV:INICIO CNCV_V1-->
+<script id="cncvPatch">
+/* ===== VR › Dashboard: Cierre de CNC planificados (mismo estilo que Jefe de Ventas) — CNCV_V1 ===== */
+(function(){
+  if(typeof window.renderSupVr !== "function") return;
+  var CACHE = null, CARGANDO = false, ERR = false, ABIERTO = {};
+  var IND = (typeof CCC_FIELDS !== "undefined" ? CCC_FIELDS : [{key:"cvza",label:"CVZA"},{key:"ung",label:"UNG"}]);
+  var ORDEN = ["cvza", "ung", "totales", "latones", "abvcore", "blchoice"];
+  function e(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function n(v){ return v == null || !isFinite(v) ? "—" : Number(v).toLocaleString("es-AR", {maximumFractionDigits: 0}); }
+  function pc(v, d){ return v == null || !isFinite(v) ? "—" : Number(v).toLocaleString("es-AR", {minimumFractionDigits: d || 0, maximumFractionDigits: d || 0}) + "%"; }
+  function div(a, b){ return (a != null && b != null && b > 0) ? a / b * 100 : null; }
+  function cl(v){ return v == null ? "" : (v >= 60 ? "hi" : (v >= 40 ? "mid" : "lo")); }        // mismo criterio que el Cierre de Planificación CNC
+  function clR(v){ return cl(v); }   // Real vs Planif.: mismo criterio (60% / 40%) que el Cierre de Planificación CNC
+  function num(x){ return (x === null || x === undefined || x === "") ? null : Number(x); }
+  function corto(s){ return String(s || "").split(" ")[0].toUpperCase(); }
+  function esAll(){ return !(typeof supAuthData !== "undefined" && supAuthData && supAuthData.scope !== "all"); }
+
+  function gauge(t, W){
+    var H = W * 0.62, cx = W / 2, cy = W * 0.55, r = W * 0.42, sw = W * 0.09, max = 100, v = Math.max(0, Math.min(max, t || 0));
+    function pt(p){ var a = Math.PI * (1 - p / max); return [cx + r * Math.cos(a), cy - r * Math.sin(a)]; }
+    function arc(p0, p1){ var a = pt(p0), b = pt(p1); return "M" + a[0].toFixed(1) + " " + a[1].toFixed(1) + " A" + r + " " + r + " 0 0 1 " + b[0].toFixed(1) + " " + b[1].toFixed(1); }
+    var c = clR(t), col = c === "hi" ? "#1e7a45" : (c === "mid" ? "#c98a00" : "#b8402f");
+    var t100 = pt(60), ti = [cx + (r - sw * 0.9) * Math.cos(Math.PI * (1 - 60 / max)), cy - (r - sw * 0.9) * Math.sin(Math.PI * (1 - 60 / max))];
+    return '<svg class="vd-gauge" viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '">' +
+      '<path d="' + arc(0, max) + '" stroke="#ece5d6" stroke-width="' + sw + '" fill="none" stroke-linecap="round"/>' +
+      (v > 0.5 ? '<path d="' + arc(0, v) + '" stroke="' + col + '" stroke-width="' + sw + '" fill="none" stroke-linecap="round"/>' : "") +
+      '<line x1="' + ti[0].toFixed(1) + '" y1="' + ti[1].toFixed(1) + '" x2="' + t100[0].toFixed(1) + '" y2="' + t100[1].toFixed(1) + '" stroke="#1e2230" stroke-width="2"/>' +
+      '<text x="' + cx + '" y="' + (cy - r * 0.18) + '" text-anchor="middle" font-family="Fraunces,Georgia,serif" font-weight="900" font-size="' + (W * 0.17) + '" fill="#1e2230">' + pc(t) + "</text>" +
+      '<text x="' + cx + '" y="' + (cy + W * 0.02) + '" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="' + (W * 0.06) + '" fill="#6b6355">REAL / PLANIF.</text></svg>';
+  }
+  // Barra: % de los CNC del día que se planificó, con la marca del 60% (mínimo pedido)
+  function barra(pp){
+    var w = Math.max(0, Math.min(100, pp || 0));
+    return '<div class="vd-av"><div class="vd-av-t"><span class="' + cl(pp) + '" style="width:' + w + '%"></span><i style="left:60%"></i></div>' +
+      '<div class="vd-av-l"><span>Planificado <b>' + pc(pp) + "</b> de los CNC del día</span><span>mínimo 60%</span></div></div>";
+  }
+  function chips(t){
+    var pp = div(t.pl, t.cl), rp = div(t.re, t.pl), rc = div(t.re, t.cl);
+    return '<div class="vd-ind">' +
+      '<div class="vd-ind-c ' + cl(pp) + '" title="Clientes planificados ÷ clientes no compradores del día"><small>Planif. vs CNC</small><b>' + pc(pp) + "</b><span>" + n(t.pl) + " / " + n(t.cl) + "</span></div>" +
+      '<div class="vd-ind-c ' + clR(rp) + '" title="Clientes conquistados ÷ clientes planificados"><small>Real vs Planif.</small><b>' + pc(rp) + "</b><span>" + n(t.re) + " / " + n(t.pl) + "</span></div>" +
+      '<div class="vd-ind-c ' + cl(rc) + '" title="Clientes conquistados ÷ clientes no compradores del día"><small>Real vs CNC</small><b>' + pc(rc) + "</b><span>" + n(t.re) + " / " + n(t.cl) + "</span></div></div>";
+  }
+  function supDe(){ var m = {}; (typeof DATA_RAW !== "undefined" ? DATA_RAW : []).forEach(function(d){ if(d.pv && d.supervisor && d.supervisor !== "Sin asignar" && !m[d.pv]) m[d.pv] = d.supervisor; }); return m; }
+  function armar(rows){
+    var SD = supDe(), propio = esAll() ? null : (supAuthData && supAuthData.name), out = {};
+    rows.forEach(function(r){
+      var sup = SD[r.pv]; if(!sup) return; if(propio && sup !== propio) return;
+      var I = out[r.indicador] || (out[r.indicador] = {t: {cl: 0, pl: 0, re: 0, hayCl: false}, sups: {}});
+      var S = I.sups[sup] || (I.sups[sup] = {cl: 0, pl: 0, re: 0, hayCl: false, pvs: []});
+      var c = num(r.clientes), p = num(r.planif), x = num(r.real);
+      if(c == null && p == null && x == null) return;
+      [I.t, S].forEach(function(o){ if(c != null){ o.cl += c; o.hayCl = true; } if(p != null) o.pl += p; if(x != null) o.re += x; });
+      S.pvs.push({pv: r.pv, cl: c, pl: p, re: x});
+    });
+    return out;
+  }
+  function fila(nombre, o, cls, extra){
+    var pp = div(o.pl, o.hayCl === false ? null : o.cl), rp = div(o.re, o.pl), rc = div(o.re, o.hayCl === false ? null : o.cl);
+    return '<tr class="' + (cls || "") + '"' + (extra || "") + '><td class="vd-vn">' + nombre + '</td><td><div class="vd-mini"><span class="' + clR(rp) + '" style="width:' + Math.min(100, rp || 0) + '%"></span></div><b class="' + clR(rp) + '">' + pc(rp) + "</b></td>" +
+      "<td>" + (o.hayCl === false ? "—" : n(o.cl)) + "</td><td>" + n(o.pl) + "</td><td>" + n(o.re) + '</td><td><span class="vd-chip ' + cl(pp) + '">' + pc(pp) + '</span></td><td><span class="vd-chip ' + cl(rc) + '">' + pc(rc) + "</span></td></tr>";
+  }
+  function html(c){
+    var D = armar(c.rows || []), keys = ORDEN.filter(function(k){ return D[k] && (D[k].t.pl || D[k].t.re); });
+    IND.forEach(function(f){ if(keys.indexOf(f.key) === -1 && D[f.key] && (D[f.key].t.pl || D[f.key].t.re)) keys.push(f.key); });
+    var tit = (typeof rcncCierreTitulo_ === "function" ? rcncCierreTitulo_(c.fecha) : "Cierre") + " · " + (typeof formatFechaEs_ === "function" ? formatFechaEs_(c.fecha) : c.fecha);
+    var h = '<div class="vd-panel cncv-panel" id="cncvPanel"><div class="vd-panel-t">Cierre de CNC planificados <small>' + e(tit) + " · planificado vs clientes conquistados</small></div>";
+    if(!keys.length) return h + '<div class="stock-empty">Todavía no hay planificación con real cargado para ese día.</div></div>';
+    h += '<div class="vd-pil">';
+    keys.forEach(function(k){
+      var I = D[k], t = I.t, f = IND.filter(function(x){ return x.key === k; })[0] || {label: k}, rp = div(t.re, t.pl);
+      h += '<div class="vd-pil-c"><div class="vd-pil-h"><div><div class="vd-name">' + e(String(f.label).toUpperCase()) + '</div><div class="vd-grp">CNC ' + (t.hayCl ? n(t.cl) : "—") + " · Planif. " + n(t.pl) + " · Real " + n(t.re) + "</div></div>" + gauge(rp, 120) + "</div>" +
+        barra(t.hayCl ? div(t.pl, t.cl) : null) + chips(t) +
+        '<div class="vd-vt-w"><table class="vd-vt"><thead><tr><th></th><th>Real vs Planif.</th><th title="Clientes no compradores del día">CNC</th><th>Planif.</th><th>Real</th><th>Planif. vs CNC</th><th>Real vs CNC</th></tr></thead><tbody>';
+      Object.keys(I.sups).sort().forEach(function(s){
+        var S = I.sups[s], id = k + "|" + s, ab = !!ABIERTO[id];
+        h += fila(e(corto(s)) + ' <small class="cncv-tg">' + (ab ? "▾" : "▸") + " " + S.pvs.length + "</small>", S, "cncv-sup", ' data-cncv="' + e(id) + '" title="Tocá para ver los promotores"');
+        if(ab) S.pvs.sort(function(a, b){ return (b.re || 0) - (a.re || 0); }).forEach(function(p){ h += fila(e(p.pv), {cl: p.cl || 0, pl: p.pl || 0, re: p.re || 0, hayCl: p.cl != null}, "cncv-pv"); });
+      });
+      h += "</tbody></table></div></div>";
+    });
+    return h + '</div><div class="vd-ley" style="margin:10px 0 0">Real = clientes que no habían comprado y compraron en la visita del día. Colores como en el Cierre de Planificación CNC: verde desde 60%, amarillo 40–59%, rojo menos de 40%. La rayita negra marca el 60%. Tocá un supervisor para ver sus promotores.</div></div>';
+  }
+  function pintar(){
+    var el = document.getElementById("vrSupContent"); if(!el) return;
+    if(!document.getElementById("vrModoDashBtn") || !document.getElementById("vrModoDashBtn").classList.contains("active")) return;
+    var viejo = document.getElementById("cncvPanel"), nuevo;
+    var tmp = document.createElement("div"); tmp.innerHTML = CACHE ? html(CACHE) : '<div class="vd-panel cncv-panel" id="cncvPanel"><div class="vd-panel-t">Cierre de CNC planificados</div><div class="stock-empty">' + (ERR ? "⚠️ No se pudo conectar con la planilla." : "Cargando el último cierre…") + "</div></div>";
+    nuevo = tmp.firstChild;
+    if(viejo) viejo.parentNode.replaceChild(nuevo, viejo); else el.appendChild(nuevo);
+    Array.prototype.forEach.call(nuevo.querySelectorAll("tr[data-cncv]"), function(tr){ tr.onclick = function(){ var id = tr.getAttribute("data-cncv"); ABIERTO[id] = !ABIERTO[id]; pintar(); }; });
+  }
+  function cargar(){
+    if(CARGANDO || (CACHE && Date.now() - CACHE.t < 120000)) return;
+    if(typeof rcncCierreBuscar_ !== "function" || typeof SUP_API_URL === "undefined" || !SUP_API_URL || String(SUP_API_URL).indexOf("PENDIENTE") !== -1) return;
+    CARGANDO = true;
+    Promise.resolve(rcncCierreBuscar_()).then(function(c){ CACHE = {t: Date.now(), fecha: c.fecha, rows: c.rows || []}; })
+      .catch(function(){ ERR = true; }).then(function(){ CARGANDO = false; pintar(); });
+  }
+  // Cada vez que se dibuja el Dashboard del VR, se agrega el panel al final (debajo de Jefe de Ventas / supervisores)
+  function vigilar(){
+    var el = document.getElementById("vrSupContent"); if(!el) return false;
+    new MutationObserver(function(){ if(!document.getElementById("cncvPanel")){ try{ pintar(); cargar(); }catch(x){} } }).observe(el, {childList: true});
+    try{ pintar(); cargar(); }catch(x){}
+    return true;
+  }
+  (function intentar(i){ if(!vigilar() && i < 40) setTimeout(function(){ intentar(i + 1); }, 500); })(0);
+  var st = document.createElement("style"); st.id = "cncvStyle";
+  st.textContent = ".cncv-panel tr.cncv-sup{cursor:pointer}.cncv-panel tr.cncv-sup:hover td{background:#f6f2e9}.cncv-tg{font-family:var(--mono);font-size:.55rem;color:var(--muted);font-weight:600}" +
+    ".cncv-panel tr.cncv-pv td{font-size:.64rem;color:#4a4438;background:#fbf9f4}.cncv-panel tr.cncv-pv td.vd-vn{padding-left:18px;font-weight:600}";
+  document.head.appendChild(st);
+})();
+
+</script>
+<!--CNCV:FIN-->
 </body>
 </html>
