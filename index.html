@@ -15626,5 +15626,25 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 
 </script>
 <!--CNCV:FIN-->
+<!--COACHROL:INICIO COACHROL_V2-->
+<script id="coachrolPatch">
+/* ===== Coaching: roles actualizados (COACHROL_V2) — Dario Cordoba pasa a promotor · Crisafulli entra como merchandiser ===== */
+(function(){
+  try{
+    // Cordoba ahora pertenece al mesón de Guillen (mientras Hoja1 no lo tenga actualizado)
+    if(typeof DATA_RAW !== "undefined") DATA_RAW.forEach(function(d){ if(d.pv === "CORDOBA" && /SANS/i.test(d.supervisor || "")) d.supervisor = "GUILLEN IGNACIO"; });
+    // Cordoba ya es promotor (está en la base con su ruta): sin etiqueta "Merchandiser" y sin repetirlo como extra
+    if(typeof COACHING_TIPO_PROMOTOR !== "undefined"){ delete COACHING_TIPO_PROMOTOR.CORDOBA; COACHING_TIPO_PROMOTOR.CRISAFULLI = "merchandiser"; }
+    if(typeof COACHING_EXTRA_PROMOTORES !== "undefined"){
+      for(var i = COACHING_EXTRA_PROMOTORES.length - 1; i >= 0; i--) if(COACHING_EXTRA_PROMOTORES[i].pv === "CORDOBA") COACHING_EXTRA_PROMOTORES.splice(i, 1);
+      if(!COACHING_EXTRA_PROMOTORES.some(function(x){ return x.pv === "CRISAFULLI"; })) COACHING_EXTRA_PROMOTORES.push({pv: "CRISAFULLI", nombre: "Crisafulli", sup: "SANS LUCAS"});
+    }
+    // Los coachings de Crisafulli quedan a su nombre aunque en el formulario lo escriban "Apellido Nombre"
+    if(typeof COACHING_DATA !== "undefined") COACHING_DATA.forEach(function(r){ if(/CRISAFULLI/i.test(r.nombre || "")) r.promotor = "CRISAFULLI"; });
+  }catch(e){}
+})();
+
+</script>
+<!--COACHROL:FIN-->
 </body>
 </html>
