@@ -15110,277 +15110,7 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 
 </script>
 <!--VRB:FIN-->
-<!--TSPDF:INICIO TSPDF_V4-->
-<script id="tspdfPatch">
-/* ===== Trade Spend › Descentralizadas: elegir varias acciones, filtrar y descargar PDF (TSPDF_V4) ===== */
-(function(){
-  if(typeof window.renderTsDescentralizadasObjetivo !== "function") return;
-  var SEL = {}, SOLO = false, BUSCA = "", CLI = false, ocupado = false;
-  function $n(v){ return "$ " + Math.round(v || 0).toLocaleString("es-AR"); }
-  function e(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
-  function num(t){ t = String(t || "").replace(/[^\d,.\-]/g, "").replace(/\./g, "").replace(",", "."); var n = parseFloat(t); return isNaN(n) ? null : n; }
-  function setH(el, h){ if(el && el.innerHTML !== h) el.innerHTML = h; }
-  function setT(el, h){ if(el && el.textContent !== h) el.textContent = h; }
-  function panel(){ return document.getElementById("tsDescentralizadasPanel"); }
-  function cols(p){ var c = {}; Array.prototype.forEach.call(p.querySelectorAll("thead th"), function(th, i){ c[th.textContent.trim().toLowerCase()] = i; }); return c; }
-  function filas(p){ return Array.prototype.filter.call(p.querySelectorAll("tbody tr"), function(tr){ var c = tr.querySelector("td.tsdescCod"); return c && c.textContent.trim() && c.textContent.trim() !== "—"; }); }
-  function cod(tr){ return tr.querySelector("td.tsdescCod").textContent.trim(); }
-  function txt(td){ if(!td) return ""; var k = td.cloneNode(true); Array.prototype.forEach.call(k.querySelectorAll("button,input,.tsdet-ver,.tsagr-sub,.tspdf-x,.tspdf-obj"), function(x){ x.remove(); }); return k.textContent.replace(/\s+/g, " ").trim(); }
-  function fila(p, tr){
-    var c = cols(p), td = tr.children;
-    function g(n){ var i = c[n]; return i == null ? "" : txt(td[i]); }
-    return { cod: cod(tr), estado: g("estado"), accion: g("acción"), producto: g("producto"), vigencia: g("vigencia"), ts: g("ts total"), pz: g("% zuppa"), pc: g("% cmq"),
-      oz: g("obj $ zuppa"), oc: g("obj $ cmq"), gasto: g("ts gastado"), bultos: g("bultos"), resta: g("resta"), cons: g("% consumido"), gz: g("gasto zuppa"), gc: g("gasto cmq") };
-  }
-  var st = document.createElement("style"); st.id = "tspdfStyle";
-  st.textContent = ".tspdf-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;padding:8px 10px;background:#fff;border:1px solid #e7dfd2;border-radius:10px;font-size:.8rem}" +
-    ".tspdf-bar button{border:1px solid #d8cfc0;background:#f7f3ec;border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer;font-size:.78rem}" +
-    ".tspdf-bar button.on{background:#1b1d2a;color:#f0c24b;border-color:#1b1d2a}.tspdf-bar button.pdf{background:#c0392b;color:#fff;border-color:#c0392b}.tspdf-bar button:disabled{opacity:.45;cursor:default}" +
-    ".tspdf-bar input[type=search]{border:1px solid #d8cfc0;border-radius:8px;padding:5px 9px;min-width:190px;font-size:.8rem}.tspdf-bar label{display:flex;gap:4px;align-items:center;cursor:pointer}" +
-    ".tspdf-tot{width:100%;font-size:.78rem;color:#5b5446}.tspdf-tot b{color:#1b1d2a}" +
-    ".tspdf-x{width:17px;height:17px;margin:0 6px 0 0;vertical-align:middle;cursor:pointer;accent-color:#c0392b}" +
-    ".tspdf-obj{display:block;margin:5px auto 0;border:1px solid #d8cfc0;background:#fff;color:#1b1d2a;border-radius:7px;padding:2px 8px;font-size:.68rem;font-weight:700;cursor:pointer;white-space:nowrap}.tspdf-obj:hover{background:#f0c24b}" +
-    "#tspdfObjModal{display:none;position:fixed;inset:0;z-index:9999}#tspdfObjModal .tspdf-ov{position:absolute;inset:0;background:rgba(0,0,0,.45)}" +
-    "#tspdfObjModal .tspdf-box{position:relative;max-width:420px;margin:12vh auto 0;background:#fff;border-radius:14px;padding:18px 20px;box-shadow:0 10px 40px rgba(0,0,0,.3);font-size:.85rem}" +
-    "#tspdfObjModal h3{margin:0 0 10px;font-size:1.05rem}#tspdfObjModal .tspdf-acc{background:#f7f3ec;border-radius:8px;padding:8px 10px;margin-bottom:10px}#tspdfObjModal .tspdf-acc span{color:#6d665a;font-size:.8rem}" +
-    "#tspdfObjModal label{display:block;font-weight:700;margin:8px 0;font-size:.8rem}#tspdfObjModal input{display:block;width:100%;box-sizing:border-box;margin-top:4px;border:1px solid #d8cfc0;border-radius:8px;padding:8px 10px;font-size:.95rem}" +
-    "#tspdfObjModal .tspdf-prev{font-size:.78rem;color:#5b5446;min-height:1em;margin-top:6px}#tspdfObjModal .tspdf-msg{font-size:.8rem;color:#c0392b;min-height:1em;margin-top:6px}" +
-    "#tspdfObjModal .tspdf-bt{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}#tspdfObjModal .tspdf-bt button{border:1px solid #d8cfc0;background:#f7f3ec;border-radius:8px;padding:7px 14px;font-weight:700;cursor:pointer}#tspdfObjModal .tspdf-bt .si{background:#1b1d2a;color:#f0c24b;border-color:#1b1d2a}" +
-    "#tsDescentralizadasPanel tr.tspdf-sel td{background:#fff4e0 !important}";
-  document.head.appendChild(st);
 
-  function barra(p){
-    var b = p.querySelector(".tspdf-bar");
-    if(!b){
-      var tabla = p.querySelector(".sens-table-scroll"); if(!tabla) return null;
-      b = document.createElement("div"); b.className = "tspdf-bar";
-      b.innerHTML = '<input type="search" class="tspdf-q" placeholder="🔎 Buscar acción, código o producto">' +
-        '<button type="button" class="tspdf-todas">☑ Marcar las visibles</button><button type="button" class="tspdf-limpiar">✖ Desmarcar</button>' +
-        '<button type="button" class="tspdf-solo">👁 Ver solo las marcadas</button>' +
-        '<label title="Agrega, debajo de cada acción, en qué clientes se gastó"><input type="checkbox" class="tspdf-cli"> con detalle de clientes</label>' +
-        '<button type="button" class="pdf tspdf-pdf">⬇️ Descargar PDF</button><div class="tspdf-tot"></div>';
-      tabla.parentNode.insertBefore(b, tabla);
-      b.querySelector(".tspdf-q").oninput = function(){ BUSCA = this.value; aplicar(); };
-      b.querySelector(".tspdf-todas").onclick = function(){ var p = panel(); filas(p).forEach(function(tr){ if(tr.style.display !== "none") SEL[cod(tr)] = 1; }); aplicar(); };
-      b.querySelector(".tspdf-limpiar").onclick = function(){ SEL = {}; SOLO = false; aplicar(); };
-      b.querySelector(".tspdf-solo").onclick = function(){ SOLO = !SOLO; aplicar(); };
-      b.querySelector(".tspdf-cli").onchange = function(){ CLI = this.checked; };
-      b.querySelector(".tspdf-pdf").onclick = function(){ descargar(); };
-    }
-    b.querySelector(".tspdf-q").value = BUSCA; b.querySelector(".tspdf-cli").checked = CLI;
-    return b;
-  }
-  function pctZ(c, tr, p){
-    var o = (typeof DESCENTRALIZADAS_OBJ_DATA !== "undefined" ? DESCENTRALIZADAS_OBJ_DATA : []).filter(function(x){ return x.codigo === c; })[0];
-    if(o && o.tsTotal > 0 && (o._pz != null || !o._agr)) return o.objZuppa / o.tsTotal;
-    var i = cols(p)["% zuppa"], v = i == null ? null : num(txt(tr.children[i]));
-    if(v != null) return v / 100;
-    return pctNombre(tr, p);
-  }
-  // Acciones sin objetivo: se reparte según el nombre → (ZUPPA/CMQ) 50/50 · (ZUPPA) 100% Zuppa · (CMQ) 100% CMQ.
-  function pctNombre(tr, p){
-    var i = cols(p)["acción"], n = i == null ? "" : txt(tr.children[i]).toUpperCase();
-    if(/ZUPPA\s*[\/*\-+Y]\s*CMQ|CMQ\s*[\/*\-+Y]\s*ZUPPA/.test(n)) return 0.5;
-    var z = /ZUPPA/.test(n), c = /CMQ/.test(n);
-    if(z && !c) return 1; if(c && !z) return 0; if(z && c) return 0.5;
-    return null;
-  }
-  function esPorNombre(c, tr, p){
-    var o = (typeof DESCENTRALIZADAS_OBJ_DATA !== "undefined" ? DESCENTRALIZADAS_OBJ_DATA : []).filter(function(x){ return x.codigo === c; })[0];
-    if(o && o.tsTotal > 0 && (o._pz != null || !o._agr)) return false;
-    var i = cols(p)["% zuppa"]; return i == null || num(txt(tr.children[i])) == null;
-  }
-  function columnas(p){
-    var ths = p.querySelectorAll("thead th"), ig = -1;
-    Array.prototype.forEach.call(ths, function(th, i){ if(th.textContent.trim() === "TS Gastado") ig = i; });
-    if(ig === -1) return;
-    if(!p.querySelector("th.tspdf-gz")) ths[ig].insertAdjacentHTML("afterend", '<th class="tspdf-gz" title="TS gastado × % Zuppa">Gasto Zuppa</th><th class="tspdf-gc" title="TS gastado × % CMQ">Gasto CMQ</th>');
-    filas(p).concat(Array.prototype.slice.call(p.querySelectorAll("tbody tr"))).forEach(function(tr){
-      if(tr.querySelector("td.tspdf-gz") || !tr.children[ig]) return;
-      tr.children[ig].insertAdjacentHTML("afterend", '<td class="tspdf-gz" style="white-space:nowrap">—</td><td class="tspdf-gc" style="white-space:nowrap">—</td>');
-    });
-    filas(p).forEach(function(tr){
-      var c = cod(tr), z = pctZ(c, tr, p), gi = cols(p)["ts gastado"], g = gi == null ? null : num(txt(tr.children[gi]));
-      var a = tr.querySelector("td.tspdf-gz"), b = tr.querySelector("td.tspdf-gc");
-      var est = z != null && esPorNombre(c, tr, p), mk = est ? " *" : "";
-      setT(a, z == null || g == null ? "—" : $n(g * z) + mk); setT(b, z == null || g == null ? "—" : $n(g * (1 - z)) + mk);
-      var tt = est ? "Acción sin objetivo: repartido según el nombre (" + (z === 1 ? "100% Zuppa" : z === 0 ? "100% CMQ" : "50% Zuppa / 50% CMQ") + ")" : "";
-      [a, b].forEach(function(td){ if(td && td.title !== tt) td.title = tt; if(td) td.style.fontStyle = est ? "italic" : ""; });
-    });
-  }
-
-  /* ---- ✏️ Cargar objetivo a las acciones pasadas desde Por Acción (guarda igual que "Pasar a Descentralizadas") ---- */
-  var OV = {};
-  if(typeof DESCENTRALIZADAS_OBJ_DATA !== "undefined" && Array.isArray(DESCENTRALIZADAS_OBJ_DATA)){
-    var pushOrig = DESCENTRALIZADAS_OBJ_DATA.push;
-    DESCENTRALIZADAS_OBJ_DATA.push = function(){
-      Array.prototype.forEach.call(arguments, function(o){
-        var v = o && o._agr && OV[o.codigo]; if(!v) return;
-        o.tsTotal = v.ts; o._pz = v.pz; o.objZuppa = v.ts && v.pz != null ? v.ts * v.pz / 100 : 0; o.objQuilmes = v.ts - o.objZuppa;
-      });
-      return pushOrig.apply(this, arguments);
-    };
-  }
-  function apiTs(){ return (typeof SUP_API_URL !== "undefined" && SUP_API_URL && String(SUP_API_URL).indexOf("PENDIENTE") === -1) ? SUP_API_URL : ""; }
-  function mesTs(){
-    var p = (typeof TRADE_SPEND_DATA !== "undefined" && TRADE_SPEND_DATA.periodo) || {};
-    var m = String(p.hasta || p.desde || "").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-    return m ? m[3] + "-" + ("0" + m[2]).slice(-2) : new Date().toISOString().slice(0, 7);
-  }
-  function agr(c){ return (typeof DESCENTRALIZADAS_OBJ_DATA !== "undefined" ? DESCENTRALIZADAS_OBJ_DATA : []).filter(function(x){ return x._agr && x.codigo === c; })[0]; }
-  function botonesObj(p){
-    var ie = cols(p)["estado"]; if(ie == null) return;
-    filas(p).forEach(function(tr){
-      var c = cod(tr), o = agr(c), td = tr.children[ie]; if(!o || !td || td.querySelector(".tspdf-obj")) return;
-      var b = document.createElement("button"); b.type = "button"; b.className = "tspdf-obj";
-      b.textContent = o.tsTotal ? "✏️ editar objetivo" : "✏️ cargar objetivo";
-      b.onclick = function(ev){ ev.stopPropagation(); abrirObj(c, tr); };
-      td.appendChild(b);
-    });
-  }
-  function abrirObj(c, tr){
-    var p = panel(), o = agr(c) || {}, gi = cols(p)["ts gastado"], gasto = gi == null ? 0 : (num(txt(tr.children[gi])) || 0);
-    var pzDef = o._pz != null ? o._pz : (function(){ var z = pctNombre(tr, p); return z == null ? "" : z * 100; })();
-    var m = document.getElementById("tspdfObjModal");
-    if(!m){ m = document.createElement("div"); m.id = "tspdfObjModal"; document.body.appendChild(m); }
-    m.innerHTML = '<div class="tspdf-ov"></div><div class="tspdf-box"><h3>✏️ Objetivo de la acción</h3>' +
-      '<div class="tspdf-acc"><b>' + e(c) + '</b> · ' + e(o.nombre || "") + '<br><span>TS gastado: <b>' + $n(gasto) + '</b></span></div>' +
-      '<label>TS Total (objetivo en $)<input type="text" inputmode="decimal" class="ts" placeholder="ej: 1.500.000" value="' + (o.tsTotal ? Math.round(o.tsTotal).toLocaleString("es-AR") : "") + '"></label>' +
-      '<label>% Zuppa (0 a 100)<input type="text" inputmode="decimal" class="pz" value="' + pzDef + '"></label>' +
-      '<div class="tspdf-prev"></div><div class="tspdf-msg"></div>' +
-      '<div class="tspdf-bt"><button type="button" class="no">Cancelar</button><button type="button" class="si">💾 Guardar</button></div></div>';
-    m.style.display = "block";
-    var its = m.querySelector("input.ts"), ipz = m.querySelector("input.pz"), prev = m.querySelector(".tspdf-prev"), msg = m.querySelector(".tspdf-msg");
-    function leer(v){ v = String(v || "").replace(/[$\s]/g, ""); if(v === "") return ""; if(v.indexOf(",") !== -1) v = v.replace(/\./g, "").replace(",", "."); else if(/^\d{1,3}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, ""); var n = Number(v); return isFinite(n) ? n : NaN; }
-    function vista(){ var ts = leer(its.value), pz = leer(ipz.value);
-      if(ts === "" || isNaN(ts) || pz === "" || isNaN(pz)){ prev.innerHTML = ""; return; }
-      prev.innerHTML = "Obj Zuppa <b>" + $n(ts * pz / 100) + "</b> · Obj CMQ <b>" + $n(ts * (100 - pz) / 100) + "</b> · resta <b>" + $n(ts - gasto) + "</b> · " + (ts ? (gasto / ts * 100).toFixed(0) + "% consumido" : ""); }
-    its.oninput = vista; ipz.oninput = vista; vista(); its.focus();
-    function cerrar(){ m.style.display = "none"; }
-    m.querySelector(".tspdf-ov").onclick = cerrar; m.querySelector(".no").onclick = cerrar;
-    m.querySelector(".si").onclick = function(){
-      var ts = leer(its.value), pz = leer(ipz.value), btn = this;
-      if(ts !== "" && (isNaN(ts) || ts < 0)){ msg.textContent = "⚠️ El TS Total tiene que ser un número."; return; }
-      if(pz !== "" && (isNaN(pz) || pz < 0 || pz > 100)){ msg.textContent = "⚠️ El % Zuppa tiene que ser un número entre 0 y 100."; return; }
-      if(ts !== "" && pz === ""){ msg.textContent = "⚠️ Cargá también el % Zuppa."; return; }
-      if(!apiTs()){ msg.textContent = "⚠️ No hay conexión con la planilla."; return; }
-      btn.disabled = true; msg.style.color = "#6d665a"; msg.textContent = "Guardando…";
-      var quien = (typeof supAuthData !== "undefined" && supAuthData && supAuthData.name) ? supAuthData.name : "";
-      var item = {mes: mesTs(), codigo: c, descripcion: o.nombre || "", tsTotal: ts === "" ? "" : ts, pctZuppa: ts === "" ? "" : pz};
-      fetch(apiTs(), {method: "POST", body: JSON.stringify({action: "setTsDescAgregadas", items: [item], quien: quien})})
-        .then(function(r){ return r.json(); })
-        .then(function(j){
-          btn.disabled = false;
-          if(!j || !j.ok){ msg.style.color = "#c0392b"; msg.textContent = "❌ No se pudo guardar: " + ((j && j.error) || "error desconocido"); return; }
-          OV[c] = {ts: ts === "" ? 0 : ts, pz: ts === "" ? null : pz};
-          cerrar();
-          try{ if(typeof window.renderTradeSpend === "function" && document.getElementById("tsNumFact")) window.renderTradeSpend(); else window.renderTsDescentralizadasObjetivo(); }catch(err){ try{ window.renderTsDescentralizadasObjetivo(); }catch(e2){} }
-        })
-        .catch(function(){ btn.disabled = false; msg.style.color = "#c0392b"; msg.textContent = "❌ Sin conexión, probá de nuevo."; });
-    };
-  }
-  function aplicar(){
-    var p = panel(); if(!p || ocupado) return; ocupado = true;
-    try {
-      var b = barra(p); if(!b){ return; }
-      columnas(p); botonesObj(p);
-      var q = BUSCA.trim().toUpperCase(), n = 0, ts = 0, g = 0, gz = 0, gc = 0, vn = 0, vts = 0, vg = 0, vz = 0, vc = 0;
-      filas(p).forEach(function(tr){
-        var c = cod(tr), cc = tr.querySelector("td.tsdescCod"), x = cc.querySelector("input.tspdf-x");
-        if(!x){ x = document.createElement("input"); x.type = "checkbox"; x.className = "tspdf-x"; x.title = "Marcar para filtrar / descargar";
-          x.onclick = function(ev){ ev.stopPropagation(); }; x.onchange = function(){ if(this.checked) SEL[c] = 1; else delete SEL[c]; aplicar(); };
-          cc.insertBefore(x, cc.firstChild); }
-        x.checked = !!SEL[c]; tr.classList.toggle("tspdf-sel", !!SEL[c]);
-        var ve = (!SOLO || SEL[c]) && (!q || tr.textContent.toUpperCase().indexOf(q) !== -1);
-        tr.style.display = ve ? "" : "none";
-        var f = fila(p, tr), a = num(f.ts) || 0, gg = num(f.gasto) || 0, zz = num(f.gz) || 0, cm = num(f.gc) || 0;
-        if(SEL[c]){ n++; ts += a; g += gg; gz += zz; gc += cm; }
-        if(ve){ vn++; vts += a; vg += gg; vz += zz; vc += cm; }
-      });
-      b.querySelector(".tspdf-solo").classList.toggle("on", SOLO);
-      setT(b.querySelector(".tspdf-solo"), SOLO ? "👁 Ver todas" : "👁 Ver solo las marcadas");
-      setT(b.querySelector(".tspdf-pdf"), "⬇️ Descargar PDF" + (n ? " (" + n + ")" : " (todas las visibles)"));
-      var res = function(k, T, G, Z, C){ return "<b>" + k + "</b> · TS total <b>" + $n(T) + "</b> · gastado <b>" + $n(G) + "</b> (Zuppa <b>" + $n(Z) + "</b> · CMQ <b>" + $n(C) + "</b>) · resta <b>" + $n(T - G) + "</b>" + (T ? " · <b>" + (G / T * 100).toFixed(0) + "%</b> consumido" : ""); };
-      setH(b.querySelector(".tspdf-tot"), n ? res(n + (n === 1 ? " acción marcada" : " acciones marcadas"), ts, g, gz, gc) : res(vn + (vn === 1 ? " acción" : " acciones") + " en pantalla", vts, vg, vz, vc) + " — marcá con ☐ para elegir cuáles van al PDF. <span style=\"color:#8a8070\">* acción sin objetivo: Gasto Zuppa/CMQ repartido según el nombre.</span>");
-    } finally { ocupado = false; }
-  }
-  function cargar(src){ return new Promise(function(ok, mal){ var s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = mal; document.head.appendChild(s); }); }
-  function libs(){
-    if(window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API.autoTable) return Promise.resolve();
-    return cargar("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js").then(function(){ return cargar("https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"); });
-  }
-  function descargar(){
-    var p = panel(); if(!p) return;
-    var tr = filas(p), marc = tr.filter(function(t){ return SEL[cod(t)]; });
-    var lista = (marc.length ? marc : tr.filter(function(t){ return t.style.display !== "none"; })).map(function(t){ return fila(p, t); });
-    if(!lista.length){ alert("No hay acciones para descargar."); return; }
-    var btn = p.querySelector(".tspdf-pdf"); if(btn){ btn.disabled = true; btn.textContent = "⏳ Armando PDF…"; }
-    libs().then(function(){ armar(lista); }).catch(function(){ imprimir(lista); }).then(function(){ if(btn) btn.disabled = false; aplicar(); });
-  }
-  function totales(lista){ var ts = 0, g = 0, b = 0, hb = false, gz = 0, gc = 0; lista.forEach(function(f){ ts += num(f.ts) || 0; g += num(f.gasto) || 0; gz += num(f.gz) || 0; gc += num(f.gc) || 0; var x = num(f.bultos); if(x != null){ b += x; hb = true; } }); return { gz: gz, gc: gc, ts: ts, g: g, r: ts - g, pct: ts ? g / ts * 100 : null, b: hb ? b : null }; }
-  function clientes(codigo){ var a = ((typeof TRADE_SPEND_DATA !== "undefined" && TRADE_SPEND_DATA.acciones) || []).filter(function(x){ return x.codigo === codigo; })[0]; return a ? (a.clientes || []).slice().sort(function(x, y){ return (y.gasto || 0) - (x.gasto || 0); }) : []; }
-  function titulo(){ var m = (p0 = panel()) && p0.querySelector(".sup-note"); var mm = m && m.textContent.match(/vigentes en (\w+)/); return "Acciones descentralizadas" + (mm ? " — " + mm[1] : ""); }
-  var p0;
-  function hoy(){ var d = new Date(); return ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2) + "/" + d.getFullYear() + " " + ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
-  function periodo(){ var el = document.getElementById("tsPeriodoNote"); return el ? el.textContent.replace(/^\W+/, "").trim() : ""; }
-  function armar(lista){
-    var J = window.jspdf.jsPDF, doc = new J({ orientation: "landscape", unit: "mm", format: "a4" }), T = totales(lista), W = doc.internal.pageSize.getWidth();
-    doc.setFillColor(27, 29, 42); doc.rect(0, 0, W, 20, "F");
-    doc.setTextColor(240, 194, 75); doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.text(titulo().toUpperCase(), 10, 9);
-    doc.setTextColor(220, 220, 220); doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
-    doc.text("Distribuidora Zuppa · Trade Spend · " + lista.length + (lista.length === 1 ? " acción" : " acciones") + (periodo() ? " · " + periodo() : "") + " · generado " + hoy(), 10, 15.5);
-    var y = 26, cajas = [["TS TOTAL", $n(T.ts)], ["TS GASTADO", $n(T.g)], ["GASTO ZUPPA", $n(T.gz)], ["GASTO CMQ", $n(T.gc)], ["RESTA", $n(T.r)], ["% CONSUMIDO", T.pct == null ? "—" : T.pct.toFixed(0) + "%"]];
-    if(T.b != null) cajas.push(["BULTOS", Math.round(T.b).toLocaleString("es-AR")]);
-    var cw = (W - 20 - (cajas.length - 1) * 4) / cajas.length;
-    cajas.forEach(function(c, i){ var x = 10 + i * (cw + 4); doc.setFillColor(247, 243, 236); doc.setDrawColor(216, 207, 192); doc.roundedRect(x, y, cw, 14, 2, 2, "FD");
-      doc.setTextColor(120, 110, 95); doc.setFontSize(7); doc.text(c[0], x + 3, y + 5); doc.setTextColor(27, 29, 42); doc.setFont("helvetica", "bold"); doc.setFontSize(cajas.length > 5 ? 10.5 : 12); doc.text(c[1], x + 3, y + 11.5); doc.setFont("helvetica", "normal"); });
-    var hb = lista.some(function(f){ return f.bultos; });
-    var head = ["Estado", "Código", "Acción", "Producto", "Vigencia", "TS total", "% Zup", "% CMQ", "Obj $ Zuppa", "Obj $ CMQ", "TS gastado", "Gasto Zuppa", "Gasto CMQ"].concat(hb ? ["Bultos"] : []).concat(["Resta", "% cons."]);
-    var body = [];
-    lista.forEach(function(f){
-      body.push([f.estado.replace(/[^\wÁÉÍÓÚáéíóúñÑ ]/g, "").trim(), f.cod, f.accion, f.producto || "—", f.vigencia, f.ts, f.pz, f.pc, f.oz, f.oc, f.gasto, f.gz, f.gc].concat(hb ? [f.bultos] : []).concat([f.resta, f.cons]));
-    });
-    var cons = head.length - 1, est = 0, pegar = function(r){ return r.map(function(v){ return String(v == null ? "" : v).replace(/\$\s+/g, "$"); }); };
-    body = body.map(pegar);
-    doc.autoTable({ startY: y + 19, head: [head], body: body, theme: "grid", styles: { fontSize: 6.8, cellPadding: 1.6, lineColor: [225, 218, 205], lineWidth: .2, valign: "middle" },
-      headStyles: { fillColor: [27, 29, 42], textColor: [240, 194, 75], fontSize: 7, halign: "center" },
-      columnStyles: { 2: { cellWidth: 44 }, 3: { cellWidth: 30 } },
-      didParseCell: function(d){ if(d.section !== "body") return; if(d.column.index >= 5 && d.column.index !== 2) d.cell.styles.halign = "right";
-        var s = String(d.row.raw[est]); var col = /Superado/.test(s) ? [220, 38, 38] : /Avanzado/.test(s) ? [217, 119, 6] : /OK/.test(s) ? [22, 163, 74] : null;
-        if(col && (d.column.index === est || d.column.index === cons || d.column.index === cons - 1)){ d.cell.styles.textColor = col; d.cell.styles.fontStyle = "bold"; } },
-      foot: [pegar(["", "", "TOTAL", "", "", $n(T.ts), "", "", "", "", $n(T.g), $n(T.gz), $n(T.gc)].concat(hb ? [T.b == null ? "" : Math.round(T.b).toLocaleString("es-AR")] : []).concat([$n(T.r), T.pct == null ? "" : T.pct.toFixed(0) + "%"]))],
-      footStyles: { fillColor: [243, 239, 231], textColor: [27, 29, 42], fontStyle: "bold", halign: "right" }, margin: { left: 10, right: 10 } });
-    if(CLI){
-      lista.forEach(function(f){
-        var cl = clientes(f.cod); if(!cl.length) return;
-        var yy = doc.lastAutoTable.finalY + 8; if(yy > doc.internal.pageSize.getHeight() - 30){ doc.addPage(); yy = 15; }
-        doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(27, 29, 42); doc.text(f.cod + " · " + f.accion + " — " + cl.length + (cl.length === 1 ? " cliente" : " clientes"), 10, yy);
-        doc.autoTable({ startY: yy + 2, head: [["Cód.", "Cliente", "Promotor", "Supervisor", "Canal", "Gasto"]],
-          body: cl.map(function(c){ return [c.cod, c.cliente || "", c.pv || "", c.supervisor || "", c.canal || "", $n(c.gasto)]; }),
-          theme: "striped", styles: { fontSize: 7, cellPadding: 1.2 }, headStyles: { fillColor: [90, 84, 70], textColor: 255 }, columnStyles: { 5: { halign: "right" } }, margin: { left: 10, right: 10 } });
-      });
-    }
-    if(lista.some(function(f){ return /\*/.test(f.gz + f.gc); })){ var yf = doc.lastAutoTable.finalY + 5; if(yf > doc.internal.pageSize.getHeight() - 12){ doc.addPage(); yf = 15; } doc.setFont("helvetica", "italic"); doc.setFontSize(7.5); doc.setTextColor(120, 110, 95); doc.text("* Acción sin objetivo: el Gasto Zuppa / CMQ se reparte según el nombre de la acción — (ZUPPA/CMQ) 50/50 · (ZUPPA) 100% Zuppa · (CMQ) 100% CMQ.", 10, yf); doc.setFont("helvetica", "normal"); }
-    var n = doc.internal.getNumberOfPages();
-    for(var i = 1; i <= n; i++){ doc.setPage(i); doc.setFontSize(7); doc.setTextColor(150); doc.text("Ruta CCC · Trade Spend · página " + i + " de " + n, W - 10, doc.internal.pageSize.getHeight() - 5, { align: "right" }); }
-    var d = new Date();
-    doc.save("acciones_descentralizadas_" + d.getFullYear() + ("0" + (d.getMonth() + 1)).slice(-2) + ("0" + d.getDate()).slice(-2) + ".pdf");
-  }
-  function imprimir(lista){
-    var T = totales(lista), w = window.open("", "_blank"); if(!w){ alert("Permití las ventanas emergentes para descargar el PDF."); return; }
-    var rows = lista.map(function(f){ return "<tr><td>" + e(f.estado) + "</td><td>" + e(f.cod) + "</td><td>" + e(f.accion) + "</td><td>" + e(f.producto) + "</td><td>" + e(f.vigencia) + "</td><td>" + e(f.ts) + "</td><td>" + e(f.gasto) + "</td><td>" + e(f.gz) + "</td><td>" + e(f.gc) + "</td><td>" + e(f.resta) + "</td><td>" + e(f.cons) + "</td></tr>"; }).join("");
-    w.document.write('<html><head><title>' + e(titulo()) + '</title><style>body{font-family:Arial;font-size:11px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px}th{background:#1b1d2a;color:#f0c24b}</style></head><body><h2>' + e(titulo()) + '</h2><p>TS total ' + $n(T.ts) + ' · gastado ' + $n(T.g) + ' (Zuppa ' + $n(T.gz) + ' · CMQ ' + $n(T.gc) + ') · resta ' + $n(T.r) + '</p><table><tr><th>Estado</th><th>Código</th><th>Acción</th><th>Producto</th><th>Vigencia</th><th>TS total</th><th>TS gastado</th><th>Gasto Zuppa</th><th>Gasto CMQ</th><th>Resta</th><th>% cons.</th></tr>' + rows + '</table><script>setTimeout(function(){print()},300)<\/script></body></html>');
-    w.document.close();
-  }
-  var orig = window.renderTsDescentralizadasObjetivo;
-  window.renderTsDescentralizadasObjetivo = function(){ var r = orig.apply(this, arguments); setTimeout(aplicar, 0); setTimeout(aplicar, 800); return r; };
-  var t = null;
-  function observar(){ var p = panel(); if(!p) return; new MutationObserver(function(){ if(ocupado) return; clearTimeout(t); t = setTimeout(aplicar, 120); }).observe(p, { childList: true, subtree: true }); aplicar(); }
-  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", observar); else observar();
-})();
-
-</script>
-<!--TSPDF:FIN-->
 <script id="sabanaBuscaPatch">
 /* ===== Sábana · "🔎 Buscar por producto" (bloque aparte; se saca con sabanaBuscadorQuitar) ===== */
 (function(){
@@ -15759,5 +15489,328 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 
 </script>
 <!--MMED:FIN-->
+<!--TSPDF:INICIO TSPDF_V5-->
+<script id="tspdfPatch">
+/* ===== Trade Spend › Descentralizadas: elegir varias acciones, filtrar y descargar PDF (TSPDF_V5) ===== */
+(function(){
+  if(typeof window.renderTsDescentralizadasObjetivo !== "function") return;
+  var SEL = {}, SOLO = false, BUSCA = "", CLI = false, ocupado = false;
+  function $n(v){ return "$ " + Math.round(v || 0).toLocaleString("es-AR"); }
+  function e(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  function num(t){ t = String(t || "").replace(/[^\d,.\-]/g, "").replace(/\./g, "").replace(",", "."); var n = parseFloat(t); return isNaN(n) ? null : n; }
+  function setH(el, h){ if(el && el.innerHTML !== h) el.innerHTML = h; }
+  function setT(el, h){ if(el && el.textContent !== h) el.textContent = h; }
+  function panel(){ return document.getElementById("tsDescentralizadasPanel"); }
+  function cols(p){ var c = {}; Array.prototype.forEach.call(p.querySelectorAll("thead th"), function(th, i){ c[th.textContent.trim().toLowerCase()] = i; }); return c; }
+  function filas(p){ return Array.prototype.filter.call(p.querySelectorAll("tbody tr"), function(tr){ var c = tr.querySelector("td.tsdescCod"); return c && c.textContent.trim() && c.textContent.trim() !== "—"; }); }
+  function cod(tr){ return tr.querySelector("td.tsdescCod").textContent.trim(); }
+  function txt(td){ if(!td) return ""; var k = td.cloneNode(true); Array.prototype.forEach.call(k.querySelectorAll("button,input,.tsdet-ver,.tsagr-sub,.tspdf-x,.tspdf-obj,.tspdf-mec,.tspdf-mecb"), function(x){ x.remove(); }); return k.textContent.replace(/\s+/g, " ").trim(); }
+  function fila(p, tr){
+    var c = cols(p), td = tr.children;
+    function g(n){ var i = c[n]; return i == null ? "" : txt(td[i]); }
+    return { mec: (MEC[cod(tr)] || {}).t || "", cod: cod(tr), estado: g("estado"), accion: g("acción"), producto: g("producto"), vigencia: g("vigencia"), ts: g("ts total"), pz: g("% zuppa"), pc: g("% cmq"),
+      oz: g("obj $ zuppa"), oc: g("obj $ cmq"), gasto: g("ts gastado"), bultos: g("bultos"), resta: g("resta"), cons: g("% consumido"), gz: g("gasto zuppa"), gc: g("gasto cmq") };
+  }
+  var st = document.createElement("style"); st.id = "tspdfStyle";
+  st.textContent = ".tspdf-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;padding:8px 10px;background:#fff;border:1px solid #e7dfd2;border-radius:10px;font-size:.8rem}" +
+    ".tspdf-bar button{border:1px solid #d8cfc0;background:#f7f3ec;border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer;font-size:.78rem}" +
+    ".tspdf-bar button.on{background:#1b1d2a;color:#f0c24b;border-color:#1b1d2a}.tspdf-bar button.pdf{background:#c0392b;color:#fff;border-color:#c0392b}.tspdf-bar button:disabled{opacity:.45;cursor:default}" +
+    ".tspdf-bar input[type=search]{border:1px solid #d8cfc0;border-radius:8px;padding:5px 9px;min-width:190px;font-size:.8rem}.tspdf-bar label{display:flex;gap:4px;align-items:center;cursor:pointer}" +
+    ".tspdf-tot{width:100%;font-size:.78rem;color:#5b5446}.tspdf-tot b{color:#1b1d2a}" +
+    ".tspdf-x{width:17px;height:17px;margin:0 6px 0 0;vertical-align:middle;cursor:pointer;accent-color:#c0392b}" +
+    ".tspdf-mec{margin:4px auto 0;max-width:260px;font-size:.66rem;line-height:1.3;color:#4a4438;background:#fff8e6;border:1px solid #f0dfb4;border-radius:7px;padding:4px 7px;white-space:pre-wrap;text-align:left}" +
+    ".tspdf-mecb{display:block;margin:4px auto 0;border:0;background:none;color:#8a6d1f;font-size:.62rem;font-weight:700;cursor:pointer;text-decoration:underline}" +
+    "#tspdfObjModal textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;border:1px solid #d8cfc0;border-radius:8px;padding:8px 10px;font-size:.88rem;font-family:inherit;resize:vertical}" +
+    ".tspdf-obj{display:block;margin:5px auto 0;border:1px solid #d8cfc0;background:#fff;color:#1b1d2a;border-radius:7px;padding:2px 8px;font-size:.68rem;font-weight:700;cursor:pointer;white-space:nowrap}.tspdf-obj:hover{background:#f0c24b}" +
+    "#tspdfObjModal{display:none;position:fixed;inset:0;z-index:9999}#tspdfObjModal .tspdf-ov{position:absolute;inset:0;background:rgba(0,0,0,.45)}" +
+    "#tspdfObjModal .tspdf-box{position:relative;max-width:420px;margin:12vh auto 0;background:#fff;border-radius:14px;padding:18px 20px;box-shadow:0 10px 40px rgba(0,0,0,.3);font-size:.85rem}" +
+    "#tspdfObjModal h3{margin:0 0 10px;font-size:1.05rem}#tspdfObjModal .tspdf-acc{background:#f7f3ec;border-radius:8px;padding:8px 10px;margin-bottom:10px}#tspdfObjModal .tspdf-acc span{color:#6d665a;font-size:.8rem}" +
+    "#tspdfObjModal label{display:block;font-weight:700;margin:8px 0;font-size:.8rem}#tspdfObjModal input{display:block;width:100%;box-sizing:border-box;margin-top:4px;border:1px solid #d8cfc0;border-radius:8px;padding:8px 10px;font-size:.95rem}" +
+    "#tspdfObjModal .tspdf-prev{font-size:.78rem;color:#5b5446;min-height:1em;margin-top:6px}#tspdfObjModal .tspdf-msg{font-size:.8rem;color:#c0392b;min-height:1em;margin-top:6px}" +
+    "#tspdfObjModal .tspdf-bt{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}#tspdfObjModal .tspdf-bt button{border:1px solid #d8cfc0;background:#f7f3ec;border-radius:8px;padding:7px 14px;font-weight:700;cursor:pointer}#tspdfObjModal .tspdf-bt .si{background:#1b1d2a;color:#f0c24b;border-color:#1b1d2a}" +
+    "#tsDescentralizadasPanel tr.tspdf-sel td{background:#fff4e0 !important}";
+  document.head.appendChild(st);
+
+  function barra(p){
+    var b = p.querySelector(".tspdf-bar");
+    if(!b){
+      var tabla = p.querySelector(".sens-table-scroll"); if(!tabla) return null;
+      b = document.createElement("div"); b.className = "tspdf-bar";
+      b.innerHTML = '<input type="search" class="tspdf-q" placeholder="🔎 Buscar acción, código o producto">' +
+        '<button type="button" class="tspdf-todas">☑ Marcar las visibles</button><button type="button" class="tspdf-limpiar">✖ Desmarcar</button>' +
+        '<button type="button" class="tspdf-solo">👁 Ver solo las marcadas</button>' +
+        '<label title="Agrega, debajo de cada acción, en qué clientes se gastó"><input type="checkbox" class="tspdf-cli"> con detalle de clientes</label>' +
+        '<button type="button" class="pdf tspdf-pdf">⬇️ Descargar PDF</button><div class="tspdf-tot"></div>';
+      tabla.parentNode.insertBefore(b, tabla);
+      b.querySelector(".tspdf-q").oninput = function(){ BUSCA = this.value; aplicar(); };
+      b.querySelector(".tspdf-todas").onclick = function(){ var p = panel(); filas(p).forEach(function(tr){ if(tr.style.display !== "none") SEL[cod(tr)] = 1; }); aplicar(); };
+      b.querySelector(".tspdf-limpiar").onclick = function(){ SEL = {}; SOLO = false; aplicar(); };
+      b.querySelector(".tspdf-solo").onclick = function(){ SOLO = !SOLO; aplicar(); };
+      b.querySelector(".tspdf-cli").onchange = function(){ CLI = this.checked; };
+      b.querySelector(".tspdf-pdf").onclick = function(){ descargar(); };
+    }
+    b.querySelector(".tspdf-q").value = BUSCA; b.querySelector(".tspdf-cli").checked = CLI;
+    return b;
+  }
+  function pctZ(c, tr, p){
+    var o = (typeof DESCENTRALIZADAS_OBJ_DATA !== "undefined" ? DESCENTRALIZADAS_OBJ_DATA : []).filter(function(x){ return x.codigo === c; })[0];
+    if(o && o.tsTotal > 0 && (o._pz != null || !o._agr)) return o.objZuppa / o.tsTotal;
+    var i = cols(p)["% zuppa"], v = i == null ? null : num(txt(tr.children[i]));
+    if(v != null) return v / 100;
+    return pctNombre(tr, p);
+  }
+  // Acciones sin objetivo: se reparte según el nombre → (ZUPPA/CMQ) 50/50 · (ZUPPA) 100% Zuppa · (CMQ) 100% CMQ.
+  function pctNombre(tr, p){
+    var i = cols(p)["acción"], n = i == null ? "" : txt(tr.children[i]).toUpperCase();
+    if(/ZUPPA\s*[\/*\-+Y]\s*CMQ|CMQ\s*[\/*\-+Y]\s*ZUPPA/.test(n)) return 0.5;
+    var z = /ZUPPA/.test(n), c = /CMQ/.test(n);
+    if(z && !c) return 1; if(c && !z) return 0; if(z && c) return 0.5;
+    return null;
+  }
+  function esPorNombre(c, tr, p){
+    var o = (typeof DESCENTRALIZADAS_OBJ_DATA !== "undefined" ? DESCENTRALIZADAS_OBJ_DATA : []).filter(function(x){ return x.codigo === c; })[0];
+    if(o && o.tsTotal > 0 && (o._pz != null || !o._agr)) return false;
+    var i = cols(p)["% zuppa"]; return i == null || num(txt(tr.children[i])) == null;
+  }
+  function columnas(p){
+    var ths = p.querySelectorAll("thead th"), ig = -1;
+    Array.prototype.forEach.call(ths, function(th, i){ if(th.textContent.trim() === "TS Gastado") ig = i; });
+    if(ig === -1) return;
+    if(!p.querySelector("th.tspdf-gz")) ths[ig].insertAdjacentHTML("afterend", '<th class="tspdf-gz" title="TS gastado × % Zuppa">Gasto Zuppa</th><th class="tspdf-gc" title="TS gastado × % CMQ">Gasto CMQ</th>');
+    filas(p).concat(Array.prototype.slice.call(p.querySelectorAll("tbody tr"))).forEach(function(tr){
+      if(tr.querySelector("td.tspdf-gz") || !tr.children[ig]) return;
+      tr.children[ig].insertAdjacentHTML("afterend", '<td class="tspdf-gz" style="white-space:nowrap">—</td><td class="tspdf-gc" style="white-space:nowrap">—</td>');
+    });
+    filas(p).forEach(function(tr){
+      var c = cod(tr), z = pctZ(c, tr, p), gi = cols(p)["ts gastado"], g = gi == null ? null : num(txt(tr.children[gi]));
+      var a = tr.querySelector("td.tspdf-gz"), b = tr.querySelector("td.tspdf-gc");
+      var est = z != null && esPorNombre(c, tr, p), mk = est ? " *" : "";
+      setT(a, z == null || g == null ? "—" : $n(g * z) + mk); setT(b, z == null || g == null ? "—" : $n(g * (1 - z)) + mk);
+      var tt = est ? "Acción sin objetivo: repartido según el nombre (" + (z === 1 ? "100% Zuppa" : z === 0 ? "100% CMQ" : "50% Zuppa / 50% CMQ") + ")" : "";
+      [a, b].forEach(function(td){ if(td && td.title !== tt) td.title = tt; if(td) td.style.fontStyle = est ? "italic" : ""; });
+    });
+  }
+
+  /* ---- ✏️ Cargar objetivo a las acciones pasadas desde Por Acción (guarda igual que "Pasar a Descentralizadas") ---- */
+  var OV = {};
+  if(typeof DESCENTRALIZADAS_OBJ_DATA !== "undefined" && Array.isArray(DESCENTRALIZADAS_OBJ_DATA)){
+    var pushOrig = DESCENTRALIZADAS_OBJ_DATA.push;
+    DESCENTRALIZADAS_OBJ_DATA.push = function(){
+      Array.prototype.forEach.call(arguments, function(o){
+        var v = o && o._agr && OV[o.codigo]; if(!v) return;
+        o.tsTotal = v.ts; o._pz = v.pz; o.objZuppa = v.ts && v.pz != null ? v.ts * v.pz / 100 : 0; o.objQuilmes = v.ts - o.objZuppa;
+      });
+      return pushOrig.apply(this, arguments);
+    };
+  }
+  function apiTs(){ return (typeof SUP_API_URL !== "undefined" && SUP_API_URL && String(SUP_API_URL).indexOf("PENDIENTE") === -1) ? SUP_API_URL : ""; }
+  function mesTs(){
+    var p = (typeof TRADE_SPEND_DATA !== "undefined" && TRADE_SPEND_DATA.periodo) || {};
+    var m = String(p.hasta || p.desde || "").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    return m ? m[3] + "-" + ("0" + m[2]).slice(-2) : new Date().toISOString().slice(0, 7);
+  }
+  function agr(c){ return (typeof DESCENTRALIZADAS_OBJ_DATA !== "undefined" ? DESCENTRALIZADAS_OBJ_DATA : []).filter(function(x){ return x._agr && x.codigo === c; })[0]; }
+  function botonesObj(p){
+    var ie = cols(p)["estado"]; if(ie == null) return;
+    filas(p).forEach(function(tr){
+      var c = cod(tr), o = agr(c), td = tr.children[ie]; if(!o || !td || td.querySelector(".tspdf-obj")) return;
+      var b = document.createElement("button"); b.type = "button"; b.className = "tspdf-obj";
+      b.textContent = o.tsTotal ? "✏️ editar objetivo" : "✏️ cargar objetivo";
+      b.onclick = function(ev){ ev.stopPropagation(); abrirObj(c, tr); };
+      td.appendChild(b);
+    });
+  }
+  function abrirObj(c, tr){
+    var p = panel(), o = agr(c) || {}, gi = cols(p)["ts gastado"], gasto = gi == null ? 0 : (num(txt(tr.children[gi])) || 0);
+    var pzDef = o._pz != null ? o._pz : (function(){ var z = pctNombre(tr, p); return z == null ? "" : z * 100; })();
+    var m = document.getElementById("tspdfObjModal");
+    if(!m){ m = document.createElement("div"); m.id = "tspdfObjModal"; document.body.appendChild(m); }
+    m.innerHTML = '<div class="tspdf-ov"></div><div class="tspdf-box"><h3>✏️ Objetivo de la acción</h3>' +
+      '<div class="tspdf-acc"><b>' + e(c) + '</b> · ' + e(o.nombre || "") + '<br><span>TS gastado: <b>' + $n(gasto) + '</b></span></div>' +
+      '<label>TS Total (objetivo en $)<input type="text" inputmode="decimal" class="ts" placeholder="ej: 1.500.000" value="' + (o.tsTotal ? Math.round(o.tsTotal).toLocaleString("es-AR") : "") + '"></label>' +
+      '<label>% Zuppa (0 a 100)<input type="text" inputmode="decimal" class="pz" value="' + pzDef + '"></label>' +
+      '<div class="tspdf-prev"></div><div class="tspdf-msg"></div>' +
+      '<div class="tspdf-bt"><button type="button" class="no">Cancelar</button><button type="button" class="si">💾 Guardar</button></div></div>';
+    m.style.display = "block";
+    var its = m.querySelector("input.ts"), ipz = m.querySelector("input.pz"), prev = m.querySelector(".tspdf-prev"), msg = m.querySelector(".tspdf-msg");
+    function leer(v){ v = String(v || "").replace(/[$\s]/g, ""); if(v === "") return ""; if(v.indexOf(",") !== -1) v = v.replace(/\./g, "").replace(",", "."); else if(/^\d{1,3}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, ""); var n = Number(v); return isFinite(n) ? n : NaN; }
+    function vista(){ var ts = leer(its.value), pz = leer(ipz.value);
+      if(ts === "" || isNaN(ts) || pz === "" || isNaN(pz)){ prev.innerHTML = ""; return; }
+      prev.innerHTML = "Obj Zuppa <b>" + $n(ts * pz / 100) + "</b> · Obj CMQ <b>" + $n(ts * (100 - pz) / 100) + "</b> · resta <b>" + $n(ts - gasto) + "</b> · " + (ts ? (gasto / ts * 100).toFixed(0) + "% consumido" : ""); }
+    its.oninput = vista; ipz.oninput = vista; vista(); its.focus();
+    function cerrar(){ m.style.display = "none"; }
+    m.querySelector(".tspdf-ov").onclick = cerrar; m.querySelector(".no").onclick = cerrar;
+    m.querySelector(".si").onclick = function(){
+      var ts = leer(its.value), pz = leer(ipz.value), btn = this;
+      if(ts !== "" && (isNaN(ts) || ts < 0)){ msg.textContent = "⚠️ El TS Total tiene que ser un número."; return; }
+      if(pz !== "" && (isNaN(pz) || pz < 0 || pz > 100)){ msg.textContent = "⚠️ El % Zuppa tiene que ser un número entre 0 y 100."; return; }
+      if(ts !== "" && pz === ""){ msg.textContent = "⚠️ Cargá también el % Zuppa."; return; }
+      if(!apiTs()){ msg.textContent = "⚠️ No hay conexión con la planilla."; return; }
+      btn.disabled = true; msg.style.color = "#6d665a"; msg.textContent = "Guardando…";
+      var quien = (typeof supAuthData !== "undefined" && supAuthData && supAuthData.name) ? supAuthData.name : "";
+      var item = {mes: mesTs(), codigo: c, descripcion: o.nombre || "", tsTotal: ts === "" ? "" : ts, pctZuppa: ts === "" ? "" : pz};
+      fetch(apiTs(), {method: "POST", body: JSON.stringify({action: "setTsDescAgregadas", items: [item], quien: quien})})
+        .then(function(r){ return r.json(); })
+        .then(function(j){
+          btn.disabled = false;
+          if(!j || !j.ok){ msg.style.color = "#c0392b"; msg.textContent = "❌ No se pudo guardar: " + ((j && j.error) || "error desconocido"); return; }
+          OV[c] = {ts: ts === "" ? 0 : ts, pz: ts === "" ? null : pz};
+          cerrar();
+          try{ if(typeof window.renderTradeSpend === "function" && document.getElementById("tsNumFact")) window.renderTradeSpend(); else window.renderTsDescentralizadasObjetivo(); }catch(err){ try{ window.renderTsDescentralizadasObjetivo(); }catch(e2){} }
+        })
+        .catch(function(){ btn.disabled = false; msg.style.color = "#c0392b"; msg.textContent = "❌ Sin conexión, probá de nuevo."; });
+    };
+  }
+
+  /* ---- 📝 Mecánica de cada acción: se carga a mano desde el tablero y queda guardada (hoja TS MECANICA) ---- */
+  var MEC = {}, MEC_CARGADO = false;
+  function cargarMec(){
+    if(MEC_CARGADO || !apiTs()) return; MEC_CARGADO = true;
+    fetch(apiTs() + (apiTs().indexOf("?") === -1 ? "?" : "&") + "action=getTsMecanica").then(function(r){ return r.json(); })
+      .then(function(j){ if(j && j.ok && j.data){ MEC = j.data; aplicar(); } }).catch(function(){});
+  }
+  function mecanicas(p){
+    var ia = cols(p)["acción"]; if(ia == null) return;
+    filas(p).forEach(function(tr){
+      var c = cod(tr), td = tr.children[ia]; if(!td) return;
+      var m = MEC[c] && MEC[c].t ? MEC[c].t : "";
+      var d = td.querySelector(".tspdf-mec");
+      if(m){ if(!d){ d = document.createElement("div"); d.className = "tspdf-mec"; var bb = td.querySelector(".tspdf-mecb"); td.insertBefore(d, bb || null); } if(d.textContent !== m) d.textContent = m; if(d.title !== "Mecánica cargada por " + (MEC[c].por || "") + (MEC[c].f ? " · " + MEC[c].f : "")) d.title = "Mecánica cargada por " + (MEC[c].por || "") + (MEC[c].f ? " · " + MEC[c].f : ""); }
+      else if(d) d.remove();
+      var b = td.querySelector(".tspdf-mecb");
+      if(!b){ b = document.createElement("button"); b.type = "button"; b.className = "tspdf-mecb"; b.onclick = function(ev){ ev.stopPropagation(); abrirMec(c, tr); }; td.appendChild(b); }
+      var lbl = m ? "✏️ editar mecánica" : "📝 cargar mecánica"; if(b.textContent !== lbl) b.textContent = lbl;
+    });
+  }
+  function abrirMec(c, tr){
+    var p = panel(), ia = cols(p)["acción"], nombre = ia == null ? "" : txt(tr.children[ia]), actual = (MEC[c] && MEC[c].t) || "";
+    var m = document.getElementById("tspdfObjModal");
+    if(!m){ m = document.createElement("div"); m.id = "tspdfObjModal"; document.body.appendChild(m); }
+    m.innerHTML = '<div class="tspdf-ov"></div><div class="tspdf-box"><h3>📝 Mecánica de la acción</h3>' +
+      '<div class="tspdf-acc"><b>' + e(c) + '</b> · ' + e(nombre) + '</div>' +
+      '<label>¿Cómo está compuesta? (qué da, en qué productos, condición, tope, etc.)<textarea class="mt" rows="6" maxlength="1500" placeholder="Ej: 10% off en Quilmes litro x12 retornable comprando 5 bultos o más · tope 3 por cliente · solo tradicional">' + e(actual) + '</textarea></label>' +
+      '<div class="tspdf-msg"></div><div class="tspdf-bt"><button type="button" class="no">Cancelar</button><button type="button" class="si">💾 Guardar</button></div></div>';
+    m.style.display = "block";
+    var ta = m.querySelector("textarea.mt"), msg = m.querySelector(".tspdf-msg"); ta.focus();
+    function cerrar(){ m.style.display = "none"; }
+    m.querySelector(".tspdf-ov").onclick = cerrar; m.querySelector(".no").onclick = cerrar;
+    m.querySelector(".si").onclick = function(){
+      var btn = this, t = ta.value.replace(/\s+$/, "");
+      if(!apiTs()){ msg.textContent = "⚠️ No hay conexión con la planilla."; return; }
+      btn.disabled = true; msg.style.color = "#6d665a"; msg.textContent = "Guardando…";
+      var quien = (typeof supAuthData !== "undefined" && supAuthData && supAuthData.name) ? supAuthData.name : "";
+      fetch(apiTs(), {method: "POST", body: JSON.stringify({action: "setTsMecanica", codigo: c, accion: nombre, texto: t, quien: quien})})
+        .then(function(r){ return r.json(); })
+        .then(function(j){
+          btn.disabled = false;
+          if(!j || !j.ok){ msg.style.color = "#c0392b"; msg.textContent = "❌ No se pudo guardar: " + ((j && j.error) || "error desconocido") + (j && /no reconocida/i.test(j.error || "") ? " (falta agregar la línea en Codigo.gs y publicar una nueva versión del Web App)" : ""); return; }
+          if(t) MEC[c] = {t: t, por: quien, f: (j.f || "")}; else delete MEC[c];
+          cerrar(); aplicar();
+        })
+        .catch(function(){ btn.disabled = false; msg.style.color = "#c0392b"; msg.textContent = "❌ Sin conexión, probá de nuevo."; });
+    };
+  }
+  function aplicar(){
+    var p = panel(); if(!p || ocupado) return; ocupado = true;
+    try {
+      var b = barra(p); if(!b){ return; }
+      columnas(p); botonesObj(p); mecanicas(p); cargarMec();
+      var q = BUSCA.trim().toUpperCase(), n = 0, ts = 0, g = 0, gz = 0, gc = 0, vn = 0, vts = 0, vg = 0, vz = 0, vc = 0;
+      filas(p).forEach(function(tr){
+        var c = cod(tr), cc = tr.querySelector("td.tsdescCod"), x = cc.querySelector("input.tspdf-x");
+        if(!x){ x = document.createElement("input"); x.type = "checkbox"; x.className = "tspdf-x"; x.title = "Marcar para filtrar / descargar";
+          x.onclick = function(ev){ ev.stopPropagation(); }; x.onchange = function(){ if(this.checked) SEL[c] = 1; else delete SEL[c]; aplicar(); };
+          cc.insertBefore(x, cc.firstChild); }
+        x.checked = !!SEL[c]; tr.classList.toggle("tspdf-sel", !!SEL[c]);
+        var ve = (!SOLO || SEL[c]) && (!q || tr.textContent.toUpperCase().indexOf(q) !== -1);
+        tr.style.display = ve ? "" : "none";
+        var f = fila(p, tr), a = num(f.ts) || 0, gg = num(f.gasto) || 0, zz = num(f.gz) || 0, cm = num(f.gc) || 0;
+        if(SEL[c]){ n++; ts += a; g += gg; gz += zz; gc += cm; }
+        if(ve){ vn++; vts += a; vg += gg; vz += zz; vc += cm; }
+      });
+      b.querySelector(".tspdf-solo").classList.toggle("on", SOLO);
+      setT(b.querySelector(".tspdf-solo"), SOLO ? "👁 Ver todas" : "👁 Ver solo las marcadas");
+      setT(b.querySelector(".tspdf-pdf"), "⬇️ Descargar PDF" + (n ? " (" + n + ")" : " (todas las visibles)"));
+      var res = function(k, T, G, Z, C){ return "<b>" + k + "</b> · TS total <b>" + $n(T) + "</b> · gastado <b>" + $n(G) + "</b> (Zuppa <b>" + $n(Z) + "</b> · CMQ <b>" + $n(C) + "</b>) · resta <b>" + $n(T - G) + "</b>" + (T ? " · <b>" + (G / T * 100).toFixed(0) + "%</b> consumido" : ""); };
+      setH(b.querySelector(".tspdf-tot"), n ? res(n + (n === 1 ? " acción marcada" : " acciones marcadas"), ts, g, gz, gc) : res(vn + (vn === 1 ? " acción" : " acciones") + " en pantalla", vts, vg, vz, vc) + " — marcá con ☐ para elegir cuáles van al PDF. <span style=\"color:#8a8070\">* acción sin objetivo: Gasto Zuppa/CMQ repartido según el nombre.</span>");
+    } finally { ocupado = false; }
+  }
+  function cargar(src){ return new Promise(function(ok, mal){ var s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = mal; document.head.appendChild(s); }); }
+  function libs(){
+    if(window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API.autoTable) return Promise.resolve();
+    return cargar("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js").then(function(){ return cargar("https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"); });
+  }
+  function descargar(){
+    var p = panel(); if(!p) return;
+    var tr = filas(p), marc = tr.filter(function(t){ return SEL[cod(t)]; });
+    var lista = (marc.length ? marc : tr.filter(function(t){ return t.style.display !== "none"; })).map(function(t){ return fila(p, t); });
+    if(!lista.length){ alert("No hay acciones para descargar."); return; }
+    var btn = p.querySelector(".tspdf-pdf"); if(btn){ btn.disabled = true; btn.textContent = "⏳ Armando PDF…"; }
+    libs().then(function(){ armar(lista); }).catch(function(){ imprimir(lista); }).then(function(){ if(btn) btn.disabled = false; aplicar(); });
+  }
+  function totales(lista){ var ts = 0, g = 0, b = 0, hb = false, gz = 0, gc = 0; lista.forEach(function(f){ ts += num(f.ts) || 0; g += num(f.gasto) || 0; gz += num(f.gz) || 0; gc += num(f.gc) || 0; var x = num(f.bultos); if(x != null){ b += x; hb = true; } }); return { gz: gz, gc: gc, ts: ts, g: g, r: ts - g, pct: ts ? g / ts * 100 : null, b: hb ? b : null }; }
+  function clientes(codigo){ var a = ((typeof TRADE_SPEND_DATA !== "undefined" && TRADE_SPEND_DATA.acciones) || []).filter(function(x){ return x.codigo === codigo; })[0]; return a ? (a.clientes || []).slice().sort(function(x, y){ return (y.gasto || 0) - (x.gasto || 0); }) : []; }
+  function titulo(){ var m = (p0 = panel()) && p0.querySelector(".sup-note"); var mm = m && m.textContent.match(/vigentes en (\w+)/); return "Acciones descentralizadas" + (mm ? " — " + mm[1] : ""); }
+  var p0;
+  function hoy(){ var d = new Date(); return ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2) + "/" + d.getFullYear() + " " + ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
+  function periodo(){ var el = document.getElementById("tsPeriodoNote"); return el ? el.textContent.replace(/^\W+/, "").trim() : ""; }
+  function armar(lista){
+    var J = window.jspdf.jsPDF, doc = new J({ orientation: "landscape", unit: "mm", format: "a4" }), T = totales(lista), W = doc.internal.pageSize.getWidth();
+    doc.setFillColor(27, 29, 42); doc.rect(0, 0, W, 20, "F");
+    doc.setTextColor(240, 194, 75); doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.text(titulo().toUpperCase(), 10, 9);
+    doc.setTextColor(220, 220, 220); doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
+    doc.text("Distribuidora Zuppa · Trade Spend · " + lista.length + (lista.length === 1 ? " acción" : " acciones") + (periodo() ? " · " + periodo() : "") + " · generado " + hoy(), 10, 15.5);
+    var y = 26, cajas = [["TS TOTAL", $n(T.ts)], ["TS GASTADO", $n(T.g)], ["GASTO ZUPPA", $n(T.gz)], ["GASTO CMQ", $n(T.gc)], ["RESTA", $n(T.r)], ["% CONSUMIDO", T.pct == null ? "—" : T.pct.toFixed(0) + "%"]];
+    if(T.b != null) cajas.push(["BULTOS", Math.round(T.b).toLocaleString("es-AR")]);
+    var cw = (W - 20 - (cajas.length - 1) * 4) / cajas.length;
+    cajas.forEach(function(c, i){ var x = 10 + i * (cw + 4); doc.setFillColor(247, 243, 236); doc.setDrawColor(216, 207, 192); doc.roundedRect(x, y, cw, 14, 2, 2, "FD");
+      doc.setTextColor(120, 110, 95); doc.setFontSize(7); doc.text(c[0], x + 3, y + 5); doc.setTextColor(27, 29, 42); doc.setFont("helvetica", "bold"); doc.setFontSize(cajas.length > 5 ? 10.5 : 12); doc.text(c[1], x + 3, y + 11.5); doc.setFont("helvetica", "normal"); });
+    var hb = lista.some(function(f){ return f.bultos; });
+    var head = ["Estado", "Código", "Acción", "Producto", "Vigencia", "TS total", "% Zup", "% CMQ", "Obj $ Zuppa", "Obj $ CMQ", "TS gastado", "Gasto Zuppa", "Gasto CMQ"].concat(hb ? ["Bultos"] : []).concat(["Resta", "% cons."]);
+    var body = [];
+    lista.forEach(function(f){
+      body.push([f.estado.replace(/[^\wÁÉÍÓÚáéíóúñÑ ]/g, "").trim(), f.cod, f.accion + (f.mec ? "\nMecánica: " + f.mec : ""), f.producto || "—", f.vigencia, f.ts, f.pz, f.pc, f.oz, f.oc, f.gasto, f.gz, f.gc].concat(hb ? [f.bultos] : []).concat([f.resta, f.cons]));
+    });
+    var cons = head.length - 1, est = 0, pegar = function(r){ return r.map(function(v){ return String(v == null ? "" : v).replace(/\$\s+/g, "$"); }); };
+    body = body.map(pegar);
+    doc.autoTable({ startY: y + 19, head: [head], body: body, theme: "grid", styles: { fontSize: 6.8, cellPadding: 1.6, lineColor: [225, 218, 205], lineWidth: .2, valign: "middle" },
+      headStyles: { fillColor: [27, 29, 42], textColor: [240, 194, 75], fontSize: 7, halign: "center" },
+      columnStyles: { 2: { cellWidth: 44 }, 3: { cellWidth: 30 } },
+      didParseCell: function(d){ if(d.section !== "body") return; if(d.column.index >= 5 && d.column.index !== 2) d.cell.styles.halign = "right";
+        var s = String(d.row.raw[est]); var col = /Superado/.test(s) ? [220, 38, 38] : /Avanzado/.test(s) ? [217, 119, 6] : /OK/.test(s) ? [22, 163, 74] : null;
+        if(col && (d.column.index === est || d.column.index === cons || d.column.index === cons - 1)){ d.cell.styles.textColor = col; d.cell.styles.fontStyle = "bold"; } },
+      foot: [pegar(["", "", "TOTAL", "", "", $n(T.ts), "", "", "", "", $n(T.g), $n(T.gz), $n(T.gc)].concat(hb ? [T.b == null ? "" : Math.round(T.b).toLocaleString("es-AR")] : []).concat([$n(T.r), T.pct == null ? "" : T.pct.toFixed(0) + "%"]))],
+      footStyles: { fillColor: [243, 239, 231], textColor: [27, 29, 42], fontStyle: "bold", halign: "right" }, margin: { left: 10, right: 10 } });
+    if(CLI){
+      lista.forEach(function(f){
+        var cl = clientes(f.cod); if(!cl.length) return;
+        var yy = doc.lastAutoTable.finalY + 8; if(yy > doc.internal.pageSize.getHeight() - 30){ doc.addPage(); yy = 15; }
+        doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(27, 29, 42); doc.text(f.cod + " · " + f.accion + " — " + cl.length + (cl.length === 1 ? " cliente" : " clientes"), 10, yy);
+        doc.autoTable({ startY: yy + 2, head: [["Cód.", "Cliente", "Promotor", "Supervisor", "Canal", "Gasto"]],
+          body: cl.map(function(c){ return [c.cod, c.cliente || "", c.pv || "", c.supervisor || "", c.canal || "", $n(c.gasto)]; }),
+          theme: "striped", styles: { fontSize: 7, cellPadding: 1.2 }, headStyles: { fillColor: [90, 84, 70], textColor: 255 }, columnStyles: { 5: { halign: "right" } }, margin: { left: 10, right: 10 } });
+      });
+    }
+    if(lista.some(function(f){ return /\*/.test(f.gz + f.gc); })){ var yf = doc.lastAutoTable.finalY + 5; if(yf > doc.internal.pageSize.getHeight() - 12){ doc.addPage(); yf = 15; } doc.setFont("helvetica", "italic"); doc.setFontSize(7.5); doc.setTextColor(120, 110, 95); doc.text("* Acción sin objetivo: el Gasto Zuppa / CMQ se reparte según el nombre de la acción — (ZUPPA/CMQ) 50/50 · (ZUPPA) 100% Zuppa · (CMQ) 100% CMQ.", 10, yf); doc.setFont("helvetica", "normal"); }
+    var n = doc.internal.getNumberOfPages();
+    for(var i = 1; i <= n; i++){ doc.setPage(i); doc.setFontSize(7); doc.setTextColor(150); doc.text("Ruta CCC · Trade Spend · página " + i + " de " + n, W - 10, doc.internal.pageSize.getHeight() - 5, { align: "right" }); }
+    var d = new Date();
+    doc.save("acciones_descentralizadas_" + d.getFullYear() + ("0" + (d.getMonth() + 1)).slice(-2) + ("0" + d.getDate()).slice(-2) + ".pdf");
+  }
+  function imprimir(lista){
+    var T = totales(lista), w = window.open("", "_blank"); if(!w){ alert("Permití las ventanas emergentes para descargar el PDF."); return; }
+    var rows = lista.map(function(f){ return "<tr><td>" + e(f.estado) + "</td><td>" + e(f.cod) + "</td><td>" + e(f.accion) + (f.mec ? "<br><small><i>Mecánica: " + e(f.mec) + "</i></small>" : "") + "</td><td>" + e(f.producto) + "</td><td>" + e(f.vigencia) + "</td><td>" + e(f.ts) + "</td><td>" + e(f.gasto) + "</td><td>" + e(f.gz) + "</td><td>" + e(f.gc) + "</td><td>" + e(f.resta) + "</td><td>" + e(f.cons) + "</td></tr>"; }).join("");
+    w.document.write('<html><head><title>' + e(titulo()) + '</title><style>body{font-family:Arial;font-size:11px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px}th{background:#1b1d2a;color:#f0c24b}</style></head><body><h2>' + e(titulo()) + '</h2><p>TS total ' + $n(T.ts) + ' · gastado ' + $n(T.g) + ' (Zuppa ' + $n(T.gz) + ' · CMQ ' + $n(T.gc) + ') · resta ' + $n(T.r) + '</p><table><tr><th>Estado</th><th>Código</th><th>Acción</th><th>Producto</th><th>Vigencia</th><th>TS total</th><th>TS gastado</th><th>Gasto Zuppa</th><th>Gasto CMQ</th><th>Resta</th><th>% cons.</th></tr>' + rows + '</table><script>setTimeout(function(){print()},300)<\/script></body></html>');
+    w.document.close();
+  }
+  var orig = window.renderTsDescentralizadasObjetivo;
+  window.renderTsDescentralizadasObjetivo = function(){ var r = orig.apply(this, arguments); setTimeout(aplicar, 0); setTimeout(aplicar, 800); return r; };
+  var t = null;
+  function observar(){ var p = panel(); if(!p) return; new MutationObserver(function(){ if(ocupado) return; clearTimeout(t); t = setTimeout(aplicar, 120); }).observe(p, { childList: true, subtree: true }); aplicar(); }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", observar); else observar();
+})();
+
+</script>
+<!--TSPDF:FIN-->
 </body>
 </html>
