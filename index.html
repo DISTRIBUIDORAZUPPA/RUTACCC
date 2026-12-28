@@ -15892,5 +15892,121 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 
 </script>
 <!--RMVAV:FIN-->
+<!--PTRX:INICIO PTRX_V1-->
+<script id="ptrxPatch">
+/* ===== Sábana › "Debajo del PTR mínimo": filtros, agrupado y resumen por producto (PTRX_V1) ===== */
+(function(){
+  var ST = {q: "", prom: "", prods: {}, grupo: "producto", orden: "dif", abiertos: {}, mas: false};
+  function e(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function num(t){ t = String(t || "").replace(/[^\d,.\-]/g, "").replace(/\./g, "").replace(",", "."); var n = parseFloat(t); return isNaN(n) ? 0 : n; }
+  function fM(n){ return "$ " + Math.round(n).toLocaleString("es-AR"); }
+  function fB(n){ return n.toLocaleString("es-AR", {maximumFractionDigits: 2}); }
+  function sev(d){ return d <= -30 ? "alta" : (d <= -10 ? "media" : "baja"); }
+  function leer(tb){
+    var ths = Array.prototype.map.call(tb.querySelectorAll("thead th"), function(th){ return th.textContent.trim().toLowerCase(); });
+    var ic = ths.indexOf("cliente"), ip = ths.indexOf("promotor"), ipr = ths.indexOf("producto"), ib = ths.indexOf("bultos"), ipb = ths.indexOf("$/bulto"), im = ths.indexOf("mínimo"), id = ths.indexOf("dif.");
+    var filas = [];
+    Array.prototype.forEach.call(tb.querySelectorAll("tbody tr"), function(tr){
+      var td = tr.children; if(!td[ic]) return;
+      var cod = (td[ic].querySelector(".sb-mono") || {}).textContent || "";
+      var cli = td[ic].textContent.replace(cod, "").trim();
+      var pill = td[ipr] && td[ipr].querySelector(".sb-pill"), regla = pill ? pill.textContent.trim() : "";
+      var prod = td[ipr] ? td[ipr].textContent.replace(regla, "").trim() : "";
+      filas.push({cli: cli, cod: cod.trim(), prom: ip !== -1 && td[ip] ? td[ip].textContent.trim() : "", prod: prod, regla: regla,
+        b: num(td[ib] && td[ib].textContent), pb: num(td[ipb] && td[ipb].textContent), min: num(td[im] && td[im].textContent), dif: num(td[id] && td[id].textContent)});
+    });
+    // líneas idénticas (mismo cliente, producto, bultos y precio) se juntan con "×n"
+    var m = {}, out = [];
+    filas.forEach(function(f){ var k = [f.cod, f.prod, f.b, f.pb, f.prom].join("|"); if(m[k]){ m[k].n++; } else { f.n = 1; m[k] = f; out.push(f); } });
+    return {filas: out, conProm: ip !== -1, total: filas.length};
+  }
+  function filtrar(D){
+    var q = ST.q.trim().toUpperCase(), hay = Object.keys(ST.prods).length;
+    return D.filas.filter(function(f){
+      return (!ST.prom || f.prom === ST.prom) && (!hay || ST.prods[f.prod]) && (!q || (f.cli + " " + f.cod + " " + f.prod + " " + f.prom).toUpperCase().indexOf(q) !== -1);
+    }).sort(function(a, b){
+      if(ST.orden === "cliente") return a.cli.localeCompare(b.cli);
+      if(ST.orden === "bultos") return b.b * b.n - a.b * a.n;
+      return a.dif - b.dif;
+    });
+  }
+  function fila(f, D){
+    return '<tr class="ptrx-' + sev(f.dif) + '"><td>' + e(f.cli) + ' <span class="sb-muted sb-mono">' + e(f.cod) + "</span>" + (f.n > 1 ? ' <span class="ptrx-n" title="La misma línea aparece ' + f.n + ' veces">×' + f.n + "</span>" : "") + "</td>" +
+      (D.conProm && ST.grupo !== "promotor" ? "<td>" + e(f.prom) + "</td>" : "") + (ST.grupo !== "producto" ? "<td>" + e(f.prod) + (f.regla ? ' <span class="sb-pill pm">' + e(f.regla) + "</span>" : "") + "</td>" : "") +
+      '<td class="n">' + fB(f.b * f.n) + '</td><td class="n">' + fM(f.pb) + '</td><td class="n">' + fM(f.min) + '</td><td class="n"><span class="ptrx-dif">' + f.dif.toLocaleString("es-AR", {minimumFractionDigits: 1, maximumFractionDigits: 1}) + "%</span></td></tr>";
+  }
+  function cabeza(D){ return "<thead><tr><th>Cliente</th>" + (D.conProm && ST.grupo !== "promotor" ? "<th>Promotor</th>" : "") + (ST.grupo !== "producto" ? "<th>Producto</th>" : "") + '<th class="n">Bultos</th><th class="n">$/bulto</th><th class="n">Mínimo</th><th class="n">Dif.</th></tr></thead>'; }
+  function armar(box, D){
+    var L = filtrar(D), prods = {}, proms = {};
+    D.filas.forEach(function(f){ var p = prods[f.prod] || (prods[f.prod] = {n: 0, b: 0, d: 0, min: f.min}); p.n += f.n; p.b += f.b * f.n; p.d += f.dif * f.n; if(f.prom) proms[f.prom] = (proms[f.prom] || 0) + f.n; });
+    var lp = Object.keys(prods).sort(function(a, b){ return prods[b].n - prods[a].n; });
+    var h = '<div class="ptrx-res"><span class="ptrx-lbl">Por producto · tocá para filtrar</span>' + lp.map(function(p){ var x = prods[p], prom = x.d / x.n;
+        return '<button type="button" class="ptrx-chip ptrx-' + sev(prom) + (ST.prods[p] ? " on" : "") + '" data-prod="' + e(p) + '"><b>' + e(p) + "</b><span>" + x.n + (x.n === 1 ? " línea" : " líneas") + " · " + fB(x.b) + " b · prom. " + prom.toFixed(1).replace(".", ",") + "%</span></button>"; }).join("") + "</div>";
+    h += '<div class="ptrx-bar"><input type="search" class="ptrx-q" placeholder="🔎 Buscar cliente, código o producto" value="' + e(ST.q) + '">' +
+      (D.conProm ? '<select class="ptrx-prom"><option value="">Todos los promotores</option>' + Object.keys(proms).sort().map(function(p){ return '<option value="' + e(p) + '"' + (ST.prom === p ? " selected" : "") + ">" + e(p) + " (" + proms[p] + ")</option>"; }).join("") + "</select>" : "") +
+      '<select class="ptrx-grupo"><option value="producto"' + (ST.grupo === "producto" ? " selected" : "") + '>Agrupar por producto</option>' + (D.conProm ? '<option value="promotor"' + (ST.grupo === "promotor" ? " selected" : "") + ">Agrupar por promotor</option>" : "") + '<option value="no"' + (ST.grupo === "no" ? " selected" : "") + ">Sin agrupar</option></select>" +
+      '<select class="ptrx-orden"><option value="dif"' + (ST.orden === "dif" ? " selected" : "") + '>Mayor diferencia primero</option><option value="bultos"' + (ST.orden === "bultos" ? " selected" : "") + '>Más bultos primero</option><option value="cliente"' + (ST.orden === "cliente" ? " selected" : "") + ">Por cliente (A-Z)</option></select>" +
+      ((ST.q || ST.prom || Object.keys(ST.prods).length) ? '<button type="button" class="ptrx-limpiar">✖ Limpiar filtros</button>' : "") +
+      '<span class="ptrx-cnt">' + L.reduce(function(a, f){ return a + f.n; }, 0) + " de " + D.total + " líneas</span></div>";
+    if(!L.length){ h += '<p class="sb-muted" style="margin:6px 0 0">Ninguna línea con estos filtros.</p>'; }
+    else if(ST.grupo === "no"){
+      var vis = ST.mas ? L : L.slice(0, 25);
+      h += '<div class="sb-tbl" style="border:0"><table>' + cabeza(D) + "<tbody>" + vis.map(function(f){ return fila(f, D); }).join("") + "</tbody></table></div>" +
+        (L.length > 25 ? '<button type="button" class="ptrx-mas">' + (ST.mas ? "Ver menos" : "Ver las " + L.length + " líneas") + "</button>" : "");
+    } else {
+      var key = ST.grupo === "producto" ? "prod" : "prom", G = {};
+      L.forEach(function(f){ (G[f[key]] = G[f[key]] || []).push(f); });
+      var orden = Object.keys(G).sort(function(a, b){ return G[b].length - G[a].length || a.localeCompare(b); });
+      h += orden.map(function(g){
+        var ls = G[g], n = ls.reduce(function(a, f){ return a + f.n; }, 0), b = ls.reduce(function(a, f){ return a + f.b * f.n; }, 0), peor = Math.min.apply(null, ls.map(function(f){ return f.dif; }));
+        var id = ST.grupo + "|" + g, ab = ST.abiertos[id] !== undefined ? ST.abiertos[id] : orden.length <= 3;
+        return '<div class="ptrx-g' + (ab ? " open" : "") + '"><button type="button" class="ptrx-gh" data-g="' + e(id) + '"><span class="ptrx-car">' + (ab ? "▾" : "▸") + "</span><b>" + e(g) + "</b>" +
+          (ST.grupo === "producto" && ls[0].min ? '<span class="sb-muted"> · mínimo ' + fM(ls[0].min) + "</span>" : "") +
+          '<span class="ptrx-gs">' + n + (n === 1 ? " línea" : " líneas") + " · " + fB(b) + ' bultos · peor <span class="ptrx-dif ptrx-' + sev(peor) + '">' + peor.toFixed(1).replace(".", ",") + "%</span></span></button>" +
+          (ab ? '<div class="sb-tbl" style="border:0"><table>' + cabeza(D) + "<tbody>" + ls.map(function(f){ return fila(f, D); }).join("") + "</tbody></table></div>" : "") + "</div>";
+      }).join("");
+    }
+    var cont = box.querySelector(".ptrx"); cont.innerHTML = h;
+    cont.querySelector(".ptrx-q").oninput = function(){ ST.q = this.value; var pos = this.selectionStart; armar(box, D); var q = box.querySelector(".ptrx-q"); q.focus(); try{ q.setSelectionRange(pos, pos); }catch(x){} };
+    var sp = cont.querySelector(".ptrx-prom"); if(sp) sp.onchange = function(){ ST.prom = this.value; armar(box, D); };
+    cont.querySelector(".ptrx-grupo").onchange = function(){ ST.grupo = this.value; armar(box, D); };
+    cont.querySelector(".ptrx-orden").onchange = function(){ ST.orden = this.value; armar(box, D); };
+    var lim = cont.querySelector(".ptrx-limpiar"); if(lim) lim.onclick = function(){ ST.q = ""; ST.prom = ""; ST.prods = {}; armar(box, D); };
+    var mas = cont.querySelector(".ptrx-mas"); if(mas) mas.onclick = function(){ ST.mas = !ST.mas; armar(box, D); };
+    cont.querySelectorAll(".ptrx-chip").forEach(function(c){ c.onclick = function(){ var p = c.getAttribute("data-prod"); if(ST.prods[p]) delete ST.prods[p]; else ST.prods[p] = 1; armar(box, D); }; });
+    cont.querySelectorAll(".ptrx-gh").forEach(function(c){ c.onclick = function(){ var id = c.getAttribute("data-g"), g = c.parentNode; ST.abiertos[id] = !g.classList.contains("open"); armar(box, D); }; });
+  }
+  function mejorar(){
+    var root = document.getElementById("sbRoot"); if(!root) return;
+    root.querySelectorAll(".sb-alert.wide").forEach(function(box){
+      if(!/PTR m/i.test((box.querySelector("h4") || {}).textContent || "")) return;
+      var tb = Array.prototype.filter.call(box.querySelectorAll(".sb-tbl table"), function(t){ return !t.closest(".ptrx"); })[0]; if(!tb || tb.getAttribute("data-ptrx")) return;
+      tb.setAttribute("data-ptrx", "1");
+      var D = leer(tb); if(D.total < 2) return;
+      tb.parentNode.style.display = "none";
+      var c = document.createElement("div"); c.className = "ptrx"; tb.parentNode.parentNode.insertBefore(c, tb.parentNode);
+      armar(box, D);
+    });
+  }
+  var st = document.createElement("style"); st.id = "ptrxStyle";
+  st.textContent = "#sbRoot .ptrx-res{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px;align-items:center}#sbRoot .ptrx-lbl{width:100%;font-size:11px;color:var(--sb-muted);text-transform:uppercase;letter-spacing:.04em}" +
+    "#sbRoot .ptrx-chip{display:flex;flex-direction:column;align-items:flex-start;gap:1px;border:1px solid var(--sb-line);background:#fff;border-radius:10px;padding:6px 10px;cursor:pointer;text-align:left;border-left-width:4px;font:inherit}" +
+    "#sbRoot .ptrx-chip b{font-size:13px}#sbRoot .ptrx-chip span{font-size:11px;color:var(--sb-muted)}#sbRoot .ptrx-chip.on{background:#1f1c17;color:#fff;border-color:#1f1c17}#sbRoot .ptrx-chip.on span{color:#ddd}" +
+    "#sbRoot .ptrx-chip.ptrx-alta{border-left-color:#c0392b}#sbRoot .ptrx-chip.ptrx-media{border-left-color:#d9822b}#sbRoot .ptrx-chip.ptrx-baja{border-left-color:#e3c04b}" +
+    "#sbRoot .ptrx-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}#sbRoot .ptrx-bar input,#sbRoot .ptrx-bar select{border:1px solid var(--sb-line);border-radius:8px;padding:6px 9px;font:inherit;font-size:13px;background:#fff}" +
+    "#sbRoot .ptrx-bar select{width:auto!important;flex:0 0 auto;margin:0}#sbRoot .ptrx-bar input{width:auto!important;min-width:220px;flex:1 1 220px;margin:0}#sbRoot .ptrx-limpiar,#sbRoot .ptrx-mas{border:1px solid var(--sb-line);background:#f7f3ec;border-radius:8px;padding:6px 10px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}#sbRoot .ptrx-mas{margin-top:8px}" +
+    "#sbRoot .ptrx-cnt{font-size:12px;color:var(--sb-muted);margin-left:auto}" +
+    "#sbRoot .ptrx-g{border:1px solid var(--sb-line);border-radius:10px;margin:0 0 8px;background:#fff;overflow:hidden}#sbRoot .ptrx-gh{display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:100%;border:0;background:#faf7f0;padding:9px 12px;cursor:pointer;font:inherit;font-size:14px;text-align:left}" +
+    "#sbRoot .ptrx-gs{margin-left:auto;font-size:12px;color:var(--sb-muted)}#sbRoot .ptrx-car{width:12px;color:var(--sb-muted)}" +
+    "#sbRoot .ptrx-dif{display:inline-block;padding:1px 7px;border-radius:999px;font-family:'JetBrains Mono',monospace;font-size:11.5px;font-weight:700}" +
+    "#sbRoot tr.ptrx-alta .ptrx-dif,#sbRoot .ptrx-dif.ptrx-alta{background:#fbe1dd;color:#a93226}#sbRoot tr.ptrx-media .ptrx-dif,#sbRoot .ptrx-dif.ptrx-media{background:#fdebd5;color:#a85b12}#sbRoot tr.ptrx-baja .ptrx-dif,#sbRoot .ptrx-dif.ptrx-baja{background:#fbf3cf;color:#7d6510}" +
+    "#sbRoot .ptrx-n{font-size:11px;font-weight:700;background:#eef0f6;color:#3b4a6b;border-radius:6px;padding:0 5px}" +
+    "@media print{#sbRoot .ptrx{display:none}#sbRoot .ptrx + .sb-tbl{display:block!important}}";
+  document.head.appendChild(st);
+  (function vig(i){ var r = document.getElementById("sbRoot"); if(r){ new MutationObserver(function(){ mejorar(); }).observe(r, {childList: true, subtree: true}); mejorar(); } else if(i < 60) setTimeout(function(){ vig(i + 1); }, 500); })(0);
+})();
+
+</script>
+<!--PTRX:FIN-->
 </body>
 </html>
