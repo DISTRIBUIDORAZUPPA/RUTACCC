@@ -15829,5 +15829,68 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 
 </script>
 <!--MMED:FIN-->
+<!--RMVAV:INICIO RMVAV_V1-->
+<script id="rmvavPatch">
+/* ===== Aviso "¡Tenés una nueva actualización!" en RMV y Evaluaciones (RMVAV_V1) ===== */
+(function(){
+  var LS = "zuppaRmvAvisoVisto";
+  function huella(o){ try{ var s = JSON.stringify(o), h = 5381; for(var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + "." + s.length; }catch(e){ return ""; } }
+  var H = {
+    rmv: typeof RMV_DATA !== "undefined" ? huella(RMV_DATA) : "",
+    edd: typeof EDD_DATA !== "undefined" ? huella(EDD_DATA) : ""
+  };
+  function visto(){ try{ return JSON.parse(localStorage.getItem(LS) || "{}") || {}; }catch(e){ return {}; } }
+  function guardar(){ try{ localStorage.setItem(LS, JSON.stringify(H)); }catch(e){} }
+  function nuevos(){ var v = visto(), n = []; if(H.rmv && v.rmv !== H.rmv) n.push("rmv"); if(H.edd && v.edd !== H.edd) n.push("edd"); return n; }
+  function boton(){ var b = null; document.querySelectorAll(".tab-btn").forEach(function(x){ if((x.getAttribute("onclick") || "").indexOf("'rmv2'") !== -1) b = x; }); return b; }
+  function punto(on){
+    var b = boton(); if(!b) return;
+    var d = b.querySelector(".rmvav-dot");
+    if(on && !d){ d = document.createElement("span"); d.className = "rmvav-dot"; d.title = "Hay una nueva actualización"; b.appendChild(d); }
+    if(!on && d) d.remove();
+  }
+  function cerrar(){ var m = document.getElementById("rmvavModal"); if(m) m.remove(); }
+  function marcar(){ guardar(); punto(false); cerrar(); }
+  function mostrar(n){
+    if(document.getElementById("rmvavModal")) return;
+    var items = [];
+    if(n.indexOf("rmv") !== -1) items.push('<li>💰 <b>RMV</b> actualizado con los nuevos valores</li>');
+    if(n.indexOf("edd") !== -1) items.push('<li>📈 <b>Evaluaciones de desempeño</b> actualizadas</li>');
+    var m = document.createElement("div"); m.id = "rmvavModal";
+    m.innerHTML = '<div class="rmvav-ov"></div><div class="rmvav-box" role="dialog" aria-modal="true">' +
+      '<div class="rmvav-ic">🔔</div><div class="rmvav-t">¡TENÉS UNA NUEVA ACTUALIZACIÓN!</div>' +
+      '<ul class="rmvav-l">' + items.join("") + '</ul>' +
+      '<div class="rmvav-bt"><button type="button" class="no">Más tarde</button><button type="button" class="si">Ver ahora →</button></div></div>';
+    document.body.appendChild(m);
+    m.querySelector(".rmvav-ov").onclick = cerrar;
+    m.querySelector(".no").onclick = cerrar;                     // "Más tarde": el puntito rojo queda en la pestaña
+    m.querySelector(".si").onclick = function(){ marcar(); try{ switchTab("rmv2"); window.scrollTo(0, 0); }catch(e){} };
+  }
+  var st = document.createElement("style"); st.id = "rmvavStyle";
+  st.textContent = "#rmvavModal{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px}" +
+    "#rmvavModal .rmvav-ov{position:absolute;inset:0;background:rgba(20,20,30,.55)}" +
+    "#rmvavModal .rmvav-box{position:relative;background:#fff;border-radius:18px;max-width:380px;width:100%;padding:24px 22px 18px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.35);border-top:6px solid #f0c24b;animation:rmvavIn .25s ease-out}" +
+    "@keyframes rmvavIn{from{transform:translateY(14px) scale(.97);opacity:0}to{transform:none;opacity:1}}" +
+    "#rmvavModal .rmvav-ic{font-size:2.4rem;line-height:1;animation:rmvavBell 1.2s ease-in-out 2}" +
+    "@keyframes rmvavBell{0%,100%{transform:rotate(0)}20%{transform:rotate(14deg)}40%{transform:rotate(-12deg)}60%{transform:rotate(8deg)}80%{transform:rotate(-4deg)}}" +
+    "#rmvavModal .rmvav-t{font-family:Fraunces,Georgia,serif;font-weight:900;font-size:1.2rem;color:#1b1d2a;margin:10px 0 8px}" +
+    "#rmvavModal .rmvav-l{list-style:none;padding:0;margin:0 0 16px;font-size:.9rem;color:#4a4438;line-height:1.7}" +
+    "#rmvavModal .rmvav-bt{display:flex;gap:8px;justify-content:center}" +
+    "#rmvavModal .rmvav-bt button{border:1px solid #d8cfc0;background:#f7f3ec;border-radius:10px;padding:9px 16px;font-weight:700;cursor:pointer;font-size:.88rem}" +
+    "#rmvavModal .rmvav-bt .si{background:#1b1d2a;color:#f0c24b;border-color:#1b1d2a}" +
+    ".tab-btn{position:relative}.rmvav-dot{position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:#e23b2e;box-shadow:0 0 0 2px #fff;animation:rmvavPulse 1.6s infinite}" +
+    "@keyframes rmvavPulse{0%{box-shadow:0 0 0 2px #fff,0 0 0 2px rgba(226,59,46,.5)}100%{box-shadow:0 0 0 2px #fff,0 0 0 9px rgba(226,59,46,0)}}";
+  document.head.appendChild(st);
+  // Entrar a la pestaña RMV ya cuenta como "visto"
+  if(typeof window.switchTab === "function"){
+    var orig = window.switchTab;
+    window.switchTab = function(tab){ var r = orig.apply(this, arguments); if(tab === "rmv2"){ marcar(); } return r; };
+  }
+  function iniciar(){ var n = nuevos(); if(!n.length) return; punto(true); setTimeout(function(){ mostrar(n); }, 900); }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
+})();
+
+</script>
+<!--RMVAV:FIN-->
 </body>
 </html>
