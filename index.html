@@ -15886,7 +15886,8 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 
 </script>
 <!--TSPDF:FIN-->
-<!--TCS:INICIO TCS_V6-->
+
+<!--TCS:INICIO TCS_V7-->
 <style id="tcsStyle">
 #tsViewSemanal{margin-top:6px}
 .tcs-title{font-family:var(--serif,Georgia,serif);font-weight:700;font-size:1.35rem}
@@ -15938,7 +15939,17 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 
   /* Descentralizadas: CMQ acredita lo gastado × % CMQ, pero nunca más que el presupuesto (Obj $ CMQ).
      Sin presupuesto cargado → no se acredita (queda en Zuppa). El excedente pasa a Parte Zuppa. */
-  var FORZAR = { P5768: "ACC", P5838: "ZUP" };   // P5768 es centralizada · P5838 quedó vieja: 100% Zuppa
+  // Definido por Anahí: ACC = en realidad es centralizada · ZUP = 100% Zuppa · CMQ = 100% CMQ
+  var FORZAR = { P5768: "ACC", P5751: "ACC", P5838: "ZUP",
+    P5237: "ZUP", P5901: "ZUP", P5880: "ZUP", P5502: "ZUP", P5926: "ZUP", P5491: "ZUP",
+    P5892: "CMQ", P5891: "CMQ", P5900: "CMQ", P5882: "CMQ", P5967: "CMQ" };
+  function fijar(X, x, gk, f){   // fija la parte CMQ de la acción en gasto × f
+    var dt = 0;
+    Object.keys(x.s).forEach(function(k){ var v = x.s[k], n = Math.round(v[0] * f * 100) / 100, d = n - v[1]; v[1] = n; v[2] = Math.round((v[0] - n) * 100) / 100; dt += d;
+      var a = X.g && X.g[k] && X.g[k][gk]; if(a){ a[1] += d; a[2] -= d; } });
+    var nn = X.neg && X.neg[x.neg || "Cerveza"]; if(nn && nn[gk]){ nn[gk][1] += dt; nn[gk][2] -= dt; }
+    x.t[1] = Math.round(x.t[0] * f * 100) / 100; x.t[2] = Math.round((x.t[0] - x.t[1]) * 100) / 100;
+  }
   function objetivos(){
     var o = {}; try{ (typeof DESCENTRALIZADAS_OBJ_DATA !== "undefined" ? DESCENTRALIZADAS_OBJ_DATA : []).forEach(function(x){ if(x && x.codigo && Number(x.tsTotal) > 0) o[x.codigo] = {ts: Number(x.tsTotal), cmq: Number(x.objQuilmes) || 0}; }); }catch(err){}
     return o;
@@ -15958,8 +15969,10 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
         x.ung = 1; x.g = "DESCU";
         Object.keys(x.s).forEach(function(k){ var v = x.s[k], gk = X.g && X.g[k]; if(!gk) return; var dsc = gk.DESC; if(dsc){ dsc[0] -= v[0]; dsc[1] -= v[1]; dsc[2] -= v[2]; } var a = gk.DESCU || (gk.DESCU = [0, 0, 0]); a[0] += v[0]; a[1] += v[1]; a[2] += v[2]; });
         var nu = X.neg && X.neg[x.neg]; if(nu && nu.DESC){ nu.DESC[0] -= x.t[0]; nu.DESC[1] -= x.t[1]; nu.DESC[2] -= x.t[2]; var nd = nu.DESCU || (nu.DESCU = [0, 0, 0]); nd[0] += x.t[0]; nd[1] += x.t[1]; nd[2] += x.t[2]; }
+        if(FORZAR[x.c] === "ZUP") fijar(X, x, "DESCU", 0); else if(FORZAR[x.c] === "CMQ") fijar(X, x, "DESCU", 1);
         return;
       }
+      if(FORZAR[x.c] === "ZUP" || FORZAR[x.c] === "CMQ"){ fijar(X, x, "DESC", FORZAR[x.c] === "CMQ" ? 1 : 0); x.fz = FORZAR[x.c]; return; }
       var ob = O[x.c], usado = 0, dTot = 0, wapi = x.t[1];
       Object.keys(x.s).forEach(function(k){ if(orden.indexOf(k) === -1) orden.push(k); });
       orden.forEach(function(k){
@@ -16024,7 +16037,7 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
     var desc = acs.length && (acs[0].g === "DESC" || acs[0].g === "DESCU");
     var L = acs.map(function(x){ var v = s ? (x.s[s] || [0, 0, 0]) : x.t; return {x: x, v: v}; }).sort(function(a, b){ return Math.abs(b.v[0]) - Math.abs(a.v[0]); });
     return '<div class="tcs-tbl tcs-mini"><table><thead><tr><th>Acción</th><th>Negocio</th><th class="n">Clientes</th><th class="n">Gasto</th><th class="n">Zuppa</th><th class="n">CMQ</th>' + (desc ? '<th class="n">Presupuesto CMQ</th>' : "") + '</tr></thead><tbody>' +
-      L.slice(0, 300).map(function(r){ return "<tr><td><b>" + e(r.x.c) + "</b> " + e(r.x.d) + "</td><td>" + e(r.x.neg) + '</td><td class="n">' + r.x.cli + '</td><td class="n">' + $f(r.v[0]) + '</td><td class="n">' + $f(r.v[2]) + '</td><td class="n">' + $f(r.v[1]) + "</td>" + (desc ? '<td class="n">' + (r.x.ung ? '<span class="tcs-dim">UNG · según WAPI</span>' : FORZAR[r.x.c] === "ZUP" ? '<span class="tcs-dim">100% Zuppa</span>' : r.x.ob == null ? '<span class="tcs-dim">sin presupuesto</span>' : $f(r.x.ob) + (r.x.t[1] >= r.x.ob - 1 && r.x.ob > 0 ? ' <small class="tcs-bad">tope</small>' : "")) + "</td>" : "") + "</tr>"; }).join("") +
+      L.slice(0, 300).map(function(r){ return "<tr><td><b>" + e(r.x.c) + "</b> " + e(r.x.d) + "</td><td>" + e(r.x.neg) + '</td><td class="n">' + r.x.cli + '</td><td class="n">' + $f(r.v[0]) + '</td><td class="n">' + $f(r.v[2]) + '</td><td class="n">' + $f(r.v[1]) + "</td>" + (desc ? '<td class="n">' + (FORZAR[r.x.c] === "ZUP" ? '<span class="tcs-dim">100% Zuppa</span>' : FORZAR[r.x.c] === "CMQ" ? '<span class="tcs-dim">100% CMQ</span>' : r.x.ung ? '<span class="tcs-dim">UNG · según WAPI</span>' : r.x.ob == null ? '<span class="tcs-dim">sin presupuesto</span>' : $f(r.x.ob) + (r.x.t[1] >= r.x.ob - 1 && r.x.ob > 0 ? ' <small class="tcs-bad">tope</small>' : "")) + "</td>" : "") + "</tr>"; }).join("") +
       "</tbody></table></div>" + (L.length > 300 ? '<div class="tcs-dim">Se muestran 300 de ' + L.length + ".</div>" : "");
   }
   function tablaCruce(s){
