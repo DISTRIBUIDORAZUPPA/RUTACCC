@@ -16130,5 +16130,167 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 
 </script>
 <!--TCS:FIN-->
+<!--CCT:INICIO CCT_V1-->
+<script id="cctPatch">
+/* ===== 🏖️ Clientes cerrados temporal / vacaciones (CCT_V1) ===== */
+(function(){
+  if(window.__cctOk) return; window.__cctOk = 1;
+  var API = function(){ return (typeof SUP_API_URL !== "undefined" && SUP_API_URL && String(SUP_API_URL).indexOf("PENDIENTE") === -1) ? SUP_API_URL : ""; };
+  var REG = [], CARGADO = false, FILTRO = {pv: "", est: "act"};
+  function e(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  function clientes(){ try{ return (typeof DATA_RAW !== "undefined" && DATA_RAW) ? DATA_RAW : []; }catch(x){ return []; } }
+  function promotores(){ var m = {}; clientes().forEach(function(d){ if(d.pv) m[String(d.pv).trim()] = 1; }); return Object.keys(m).sort(); }
+  function hoyIso(){ var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function dd(iso){ if(!iso) return ""; var p = String(iso).split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : iso; }
+  function dias(a, b){ if(!a || !b) return 0; var x = new Date(a + "T12:00:00"), y = new Date(b + "T12:00:00"); return Math.round((y - x) / 864e5) + 1; }
+  function estado(r){ if(r.estado === "ANULADO") return "ANULADO"; var h = hoyIso(); return r.hasta < h ? "FINALIZADO" : r.desde > h ? "PRÓXIMO" : "VIGENTE"; }
+
+  var css = document.createElement("style");
+  css.textContent = "#tabCierreTemp .cct-wrap{max-width:1100px;margin:0 auto;padding:10px 12px 40px}" +
+    "#tabCierreTemp .cct-card{background:#fffdf8;border:1px solid #e6dcc6;border-radius:14px;padding:16px 18px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.04)}" +
+    "#tabCierreTemp h2{margin:0 0 4px;font-size:20px}#tabCierreTemp .cct-sub{color:#6d665a;font-size:13px;margin-bottom:12px}" +
+    "#tabCierreTemp .cct-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}" +
+    "#tabCierreTemp label{display:block;font-size:12px;font-weight:700;color:#4a4436;margin-bottom:4px;text-transform:uppercase;letter-spacing:.3px}" +
+    "#tabCierreTemp input,#tabCierreTemp select{width:100%;box-sizing:border-box;padding:10px 11px;border:1px solid #d6cbb2;border-radius:10px;font-size:15px;background:#fff}" +
+    "#tabCierreTemp .cct-info{font-size:13px;margin-top:5px;min-height:18px}#tabCierreTemp .ok{color:#1d7a46}#tabCierreTemp .bad{color:#c0392b}" +
+    "#tabCierreTemp .cct-dias{font-size:15px;font-weight:700;margin-top:10px;color:#8a6d1f}" +
+    "#tabCierreTemp .cct-btn{background:#1b1d2a;color:#f0c24b;border:none;border-radius:10px;padding:12px 22px;font-size:15px;font-weight:700;cursor:pointer;margin-top:14px}" +
+    "#tabCierreTemp .cct-btn:disabled{opacity:.5;cursor:wait}#tabCierreTemp .cct-msg{display:inline-block;margin-left:12px;font-size:14px}" +
+    "#tabCierreTemp table{width:100%;border-collapse:collapse;font-size:13px}#tabCierreTemp th{text-align:left;background:#1b1d2a;color:#f0c24b;padding:8px;font-size:11px;text-transform:uppercase}" +
+    "#tabCierreTemp td{padding:8px;border-bottom:1px solid #eee4cf;vertical-align:top}#tabCierreTemp .cct-tag{display:inline-block;border-radius:20px;padding:2px 9px;font-size:11px;font-weight:700}" +
+    "#tabCierreTemp .t-VIGENTE{background:#fde3e0;color:#b03a2e}#tabCierreTemp .t-PRÓXIMO{background:#fff1cc;color:#8a6d1f}#tabCierreTemp .t-FINALIZADO{background:#e3f1e8;color:#1d7a46}#tabCierreTemp .t-ANULADO{background:#eee;color:#777}" +
+    "#tabCierreTemp .cct-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}#tabCierreTemp .cct-bar select{width:auto;min-width:180px;padding:7px 10px;font-size:13px}" +
+    "#tabCierreTemp .cct-x{background:none;border:1px solid #d6cbb2;border-radius:8px;padding:3px 8px;cursor:pointer;font-size:12px}" +
+    "#tabCierreTemp .cct-kpi{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}#tabCierreTemp .cct-kpi div{background:#f5efe2;border-radius:10px;padding:8px 12px;font-size:12px}#tabCierreTemp .cct-kpi b{display:block;font-size:20px}" +
+    "@media(max-width:640px){#tabCierreTemp td,#tabCierreTemp th{padding:6px 5px;font-size:12px}}";
+  document.head.appendChild(css);
+
+  function montar(){
+    if(document.getElementById("tabCierreTemp")) return true;
+    var ref = document.getElementById("tabBtnBaseCli"), bar = ref ? ref.parentNode : document.querySelector(".tab-btn") && document.querySelector(".tab-btn").parentNode;
+    if(!bar) return false;
+    var b = document.createElement("button"); b.className = "tab-btn"; b.id = "tabBtnCierreTemp";
+    b.setAttribute("onclick", "switchTab('cierretemp')");
+    b.innerHTML = '<span class="tab-full">🏖️ Cerrados / Vacaciones</span><span class="tab-short">🏖️ Cerrados</span>';
+    bar.appendChild(b);
+    var p = document.createElement("div"); p.id = "tabCierreTemp"; p.className = "tab-panel";
+    p.innerHTML = '<div class="cct-wrap"><div class="cct-card"><h2>🏖️ Cliente cerrado temporal / vacaciones</h2>' +
+      '<div class="cct-sub">Cargá los clientes que cierran por vacaciones o de forma temporal. Queda registrado en la base con la fecha de carga.</div>' +
+      '<div class="cct-grid">' +
+      '<div><label>1) Código de cliente</label><input id="cctCod" inputmode="numeric" placeholder="Ej: 1234" autocomplete="off"><div class="cct-info" id="cctCli"></div></div>' +
+      '<div><label>2) Promotor</label><select id="cctPv"><option value="">Elegí el promotor…</option></select></div>' +
+      '<div><label>3) Cerrado desde</label><input id="cctDesde" type="date"></div>' +
+      '<div><label>Hasta</label><input id="cctHasta" type="date"></div></div>' +
+      '<div class="cct-dias" id="cctDias"></div>' +
+      '<button class="cct-btn" id="cctEnviar">📤 Enviar</button><span class="cct-msg" id="cctMsg"></span></div>' +
+      '<div class="cct-card"><h2 style="font-size:17px">📋 Clientes cargados</h2><div class="cct-kpi" id="cctKpi"></div>' +
+      '<div class="cct-bar"><select id="cctFPv"><option value="">Todos los promotores</option></select>' +
+      '<select id="cctFEst"><option value="act">Vigentes y próximos</option><option value="">Todos</option><option value="VIGENTE">Vigentes (cerrados hoy)</option><option value="PRÓXIMO">Próximos</option><option value="FINALIZADO">Finalizados</option><option value="ANULADO">Anulados</option></select>' +
+      '<input id="cctBus" placeholder="🔎 Buscar cliente…" style="width:auto;min-width:200px;padding:7px 10px;font-size:13px"></div><div id="cctLista">Cargando…</div></div></div>';
+    var ancla = document.getElementById("tabBaseCli") || document.querySelector(".tab-panel");
+    ancla.parentNode.insertBefore(p, ancla.nextSibling);
+    var opts = promotores().map(function(x){ return '<option value="' + e(x) + '">' + e(x) + "</option>"; }).join("");
+    document.getElementById("cctPv").insertAdjacentHTML("beforeend", opts);
+    document.getElementById("cctFPv").insertAdjacentHTML("beforeend", opts);
+    var h = hoyIso(); document.getElementById("cctDesde").value = h;
+    document.getElementById("cctCod").addEventListener("input", buscar);
+    ["cctDesde", "cctHasta"].forEach(function(id){ document.getElementById(id).addEventListener("change", calcDias); });
+    document.getElementById("cctEnviar").onclick = enviar;
+    document.getElementById("cctFPv").onchange = function(){ FILTRO.pv = this.value; lista(); };
+    document.getElementById("cctFEst").onchange = function(){ FILTRO.est = this.value; lista(); };
+    document.getElementById("cctBus").oninput = lista;
+    return true;
+  }
+  function buscar(){
+    var c = String(document.getElementById("cctCod").value || "").trim(), el = document.getElementById("cctCli");
+    if(!c){ el.innerHTML = ""; return; }
+    var d = clientes().find(function(x){ return String(x.cod) === c; });
+    if(d){ el.className = "cct-info ok"; el.innerHTML = "✅ " + e(d.cliente) + (d.pv ? " · " + e(d.pv) : "");
+      if(d.pv){ var s = document.getElementById("cctPv"); s.value = String(d.pv).trim(); } }
+    else { el.className = "cct-info bad"; el.textContent = "⚠️ No encontré ese código en la base (igual lo podés cargar)."; }
+    var ya = REG.filter(function(r){ return r.cod === c && /VIGENTE|PRÓXIMO/.test(estado(r)); });
+    if(ya.length) el.innerHTML += '<br><span class="bad">Ya tiene cargado: ' + ya.map(function(r){ return dd(r.desde) + " al " + dd(r.hasta); }).join(", ") + "</span>";
+  }
+  function calcDias(){
+    var a = document.getElementById("cctDesde").value, b = document.getElementById("cctHasta").value, el = document.getElementById("cctDias");
+    if(!a || !b){ el.textContent = ""; return; }
+    var n = dias(a, b); el.className = "cct-dias" + (n < 1 ? " bad" : "");
+    el.textContent = n < 1 ? "⚠️ La fecha hasta tiene que ser igual o posterior a la fecha desde." : "🗓️ " + n + " día" + (n === 1 ? "" : "s") + " cerrado (del " + dd(a) + " al " + dd(b) + ")";
+  }
+  function msg(t, ok){ var m = document.getElementById("cctMsg"); m.className = "cct-msg " + (ok ? "ok" : "bad"); m.textContent = t; }
+  function enviar(){
+    var cod = String(document.getElementById("cctCod").value || "").trim(), pv = document.getElementById("cctPv").value,
+        a = document.getElementById("cctDesde").value, b = document.getElementById("cctHasta").value;
+    if(!cod) return msg("Falta el código de cliente.");
+    if(!pv) return msg("Elegí el promotor.");
+    if(!a || !b) return msg("Completá desde y hasta.");
+    if(dias(a, b) < 1) return msg("La fecha hasta tiene que ser igual o posterior a la desde.");
+    if(!API()) return msg("No está configurada la conexión con la planilla.");
+    var d = clientes().find(function(x){ return String(x.cod) === cod; }) || {};
+    var btn = document.getElementById("cctEnviar"); btn.disabled = true; msg("Enviando…", true);
+    fetch(API(), {method: "POST", body: JSON.stringify({action: "setCierreTemporal", op: "alta", cod: cod, cliente: d.cliente || "", pv: pv, supervisor: d.supervisor || "", desde: a, hasta: b})})
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        btn.disabled = false;
+        if(!j || !j.ok) return msg("❌ No se pudo guardar: " + ((j && j.error) || "error"));
+        msg("✅ Guardado: " + cod + " cerrado " + dias(a, b) + " días.", true);
+        document.getElementById("cctCod").value = ""; document.getElementById("cctCli").innerHTML = ""; document.getElementById("cctHasta").value = ""; calcDias();
+        cargar();
+      }).catch(function(err){ btn.disabled = false; msg("❌ Error de conexión: " + err.message); });
+  }
+  function anular(id){
+    var r = REG.find(function(x){ return x.id === id; }); if(!r) return;
+    if(!window.confirm("¿Anular el cierre de " + r.cod + " " + (r.cliente || "") + " (" + dd(r.desde) + " al " + dd(r.hasta) + ")?")) return;
+    fetch(API(), {method: "POST", body: JSON.stringify({action: "setCierreTemporal", op: "anular", id: id})})
+      .then(function(x){ return x.json(); }).then(function(j){ if(!j || !j.ok) alert("No se pudo anular: " + ((j && j.error) || "error")); cargar(); });
+  }
+  window.cctAnular = anular;
+  function cargar(){
+    if(!API()){ document.getElementById("cctLista").textContent = "Sin conexión con la planilla."; return; }
+    fetch(API() + (API().indexOf("?") === -1 ? "?" : "&") + "action=getCierresTemporales&t=" + Date.now())
+      .then(function(r){ return r.json(); })
+      .then(function(j){ REG = (j && j.ok && j.data) || []; CARGADO = true; lista(); buscar(); })
+      .catch(function(){ document.getElementById("cctLista").textContent = "No pude leer los clientes cargados."; });
+  }
+  function lista(){
+    var q = String((document.getElementById("cctBus") || {}).value || "").toLowerCase();
+    var base = REG.filter(function(r){ return !FILTRO.pv || r.pv === FILTRO.pv; });
+    var cnt = {VIGENTE: 0, "PRÓXIMO": 0, FINALIZADO: 0};
+    base.forEach(function(r){ var s = estado(r); if(cnt[s] != null) cnt[s]++; });
+    document.getElementById("cctKpi").innerHTML = "<div><b>" + cnt.VIGENTE + "</b>cerrados hoy</div><div><b>" + cnt["PRÓXIMO"] + "</b>próximos</div><div><b>" + cnt.FINALIZADO + "</b>finalizados</div>";
+    var L = base.filter(function(r){ var s = estado(r); return FILTRO.est === "act" ? /VIGENTE|PRÓXIMO/.test(s) : (!FILTRO.est || s === FILTRO.est); })
+      .filter(function(r){ return !q || (r.cod + " " + r.cliente + " " + r.pv).toLowerCase().indexOf(q) !== -1; })
+      .sort(function(a, b){ return a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : 0; });
+    document.getElementById("cctLista").innerHTML = !L.length ? '<div class="cct-sub">No hay clientes cargados con ese filtro.</div>' :
+      '<div style="overflow-x:auto"><table><thead><tr><th>Estado</th><th>Cliente</th><th>Promotor</th><th>Desde</th><th>Hasta</th><th>Días</th><th>Cargado</th><th></th></tr></thead><tbody>' +
+      L.map(function(r){ var s = estado(r); return '<tr><td><span class="cct-tag t-' + s + '">' + s + "</span></td><td><b>" + e(r.cod) + "</b> " + e(r.cliente) + "</td><td>" + e(r.pv) + "</td><td>" + dd(r.desde) + "</td><td>" + dd(r.hasta) + "</td><td>" + dias(r.desde, r.hasta) + "</td><td>" + e(r.fc) + "</td><td>" + (s === "ANULADO" || s === "FINALIZADO" ? "" : '<button class="cct-x" onclick="cctAnular(\'' + e(r.id) + '\')">✖ anular</button>') + "</td></tr>"; }).join("") +
+      "</tbody></table></div>";
+  }
+  function engancharSwitch(){
+    if(typeof window.switchTab !== "function" || window.switchTab.__cct) return;
+    var orig = window.switchTab;
+    var nuevo = function(tab){
+      var p = document.getElementById("tabCierreTemp"), b = document.getElementById("tabBtnCierreTemp");
+      if(tab === "cierretemp"){
+        orig("__ninguna__");
+        document.querySelectorAll(".tab-panel").forEach(function(x){ x.classList.remove("active"); });
+        document.querySelectorAll(".tab-btn").forEach(function(x){ x.classList.remove("active"); });
+        if(p) p.classList.add("active"); if(b) b.classList.add("active");
+        var mark = document.querySelector(".brand .mark"), sub = document.querySelector(".brand .sub");
+        if(mark) mark.textContent = "🏖️ Cerrados / Vacaciones"; if(sub) sub.textContent = "Clientes cerrados temporalmente";
+        if(!CARGADO) cargar();
+        return;
+      }
+      if(p) p.classList.remove("active"); if(b) b.classList.remove("active");
+      return orig.apply(this, arguments);
+    };
+    nuevo.__cct = 1; window.switchTab = nuevo;
+  }
+  function init(){ if(montar()) engancharSwitch(); else setTimeout(init, 500); }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();
+
+</script>
+<!--CCT:FIN-->
 </body>
 </html>
