@@ -16323,5 +16323,89 @@ const OV_ORDEN = {"OLMEDO":{"157":[1,40,"MAVI"],"294":[2,4,"MISA"],"517":[2,9,"M
 
 </script>
 <!--TCS:FIN-->
+<!--TSH:INICIO TSH_V1-->
+<script id="tshPatch">
+/* ===== 📦 Trade Spend · historial por mes (TSH_V1) ===== */
+(function(){
+  if(window.__tshOk) return; window.__tshOk = 1;
+  var LISTA = null, ACTUAL = null, VIENDO = "", CACHE = {};
+  var MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+  function etiqueta(m){ var p = String(m || "").split("-"); return p.length === 2 ? MESES[Number(p[1]) - 1] + " " + p[0] : m; }
+  function mesDe(per){ var h = per && (per.hasta || per.desde) || "", x = String(h).split("/"); return x.length === 3 ? x[2] + "-" + ("0" + x[1]).slice(-2) : ""; }
+  function vivo(){ return typeof TRADE_SPEND_DATA !== "undefined" && TRADE_SPEND_DATA; }
+  function guardarActual(){
+    if(ACTUAL || !vivo()) return;
+    ACTUAL = {ts: JSON.parse(JSON.stringify(TRADE_SPEND_DATA)), desc: (typeof DESCENTRALIZADAS_OBJ_DATA !== "undefined" ? DESCENTRALIZADAS_OBJ_DATA.filter(function(x){ return !x._agr; }) : []).map(function(x){ return JSON.parse(JSON.stringify(x)); })};
+    ACTUAL.mes = mesDe(ACTUAL.ts.periodo);
+  }
+  function aplicar(snap, esActual){
+    var T = TRADE_SPEND_DATA;
+    Object.keys(T).forEach(function(k){ delete T[k]; });
+    var src = JSON.parse(JSON.stringify(snap.ts)); Object.keys(src).forEach(function(k){ T[k] = src[k]; });
+    if(typeof DESCENTRALIZADAS_OBJ_DATA !== "undefined"){
+      DESCENTRALIZADAS_OBJ_DATA.splice(0, DESCENTRALIZADAS_OBJ_DATA.length);
+      (snap.desc || []).forEach(function(x){ DESCENTRALIZADAS_OBJ_DATA.push(JSON.parse(JSON.stringify(x))); });
+    }
+    try{ if(typeof window.tcsUsarDatos === "function") window.tcsUsarDatos(esActual ? null : (snap.tcs || {sinDatos: 1, mes: snap.mes})); }catch(err){}
+    try{ if(typeof window.tsbUsarDatos === "function") window.tsbUsarDatos(esActual ? null : (snap.tsb || {})); }catch(err){}
+    redibujar();
+  }
+  function vistaActiva(){
+    var v = ["cliente", "accion", "categoria", "canal", "descentralizadas"];
+    for(var i = 0; i < v.length; i++){ var b = document.getElementById("ts" + v[i].charAt(0).toUpperCase() + v[i].slice(1) + "Btn") || document.getElementById("tsView" + v[i].charAt(0).toUpperCase() + v[i].slice(1) + "Btn"); if(b && b.classList.contains("active")) return v[i]; }
+    var s = document.getElementById("tsViewSemanalBtn"); if(s && s.classList.contains("active")) return "semanal";
+    return "cliente";
+  }
+  function redibujar(){
+    var v = vistaActiva();
+    try{ if(typeof renderTradeSpend === "function") renderTradeSpend(); }catch(err){}
+    try{ if(typeof window.tsSetView === "function") window.tsSetView(v); }catch(err){}
+    barra();
+  }
+  function elegir(m){
+    guardarActual();
+    if(!m || (ACTUAL && m === ACTUAL.mes)){ VIENDO = ""; aplicar(ACTUAL, true); return; }
+    var sel = document.getElementById("tshSel"); if(sel) sel.disabled = true;
+    var info = document.getElementById("tshInfo"); if(info) info.textContent = "⏳ Cargando " + etiqueta(m) + "…";
+    (CACHE[m] ? Promise.resolve(CACHE[m]) : fetch("ts_hist/" + m + ".json?v=" + Date.now(), {cache: "no-store"}).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); }))
+      .then(function(j){ CACHE[m] = j; VIENDO = m; aplicar(j, false); })
+      .catch(function(){ VIENDO = ""; if(info) info.textContent = "❌ No pude abrir " + etiqueta(m) + "."; })
+      .then(function(){ if(sel) sel.disabled = false; });
+  }
+  window.tshElegir = elegir;
+  function barra(){
+    var cont = document.getElementById("supViewTrade"); if(!cont) return;
+    var b = document.getElementById("tshBar");
+    if(!b){
+      b = document.createElement("div"); b.id = "tshBar";
+      b.style.cssText = "display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px;padding:10px 14px;border-radius:12px;background:#fffdf8;border:1px solid #e6dcc6";
+      cont.insertBefore(b, cont.firstChild);
+    }
+    guardarActual();
+    var actual = ACTUAL ? ACTUAL.mes : "", meses = (LISTA || []).map(function(x){ return x.mes; });
+    if(actual && meses.indexOf(actual) === -1) meses.push(actual);
+    meses.sort().reverse();
+    var opts = meses.map(function(m){ var it = (LISTA || []).find(function(x){ return x.mes === m; }); var esA = m === actual;
+      return '<option value="' + m + '"' + ((VIENDO ? VIENDO === m : esA) ? " selected" : "") + ">" + etiqueta(m) + (esA ? " · mes en curso" : (it && it.guardado ? " · cierre guardado " + it.guardado : "")) + "</option>"; }).join("");
+    var it = VIENDO && (LISTA || []).find(function(x){ return x.mes === VIENDO; });
+    b.innerHTML = '<b style="font-size:14px">📦 Mes de Trade Spend:</b><select id="tshSel" style="padding:7px 10px;border-radius:9px;border:1px solid #d6cbb2;font-size:14px;background:#fff">' + opts + "</select>" +
+      '<span id="tshInfo" style="font-size:13px;color:' + (VIENDO ? "#8a6d1f" : "#6d665a") + '">' +
+      (VIENDO ? "Estás viendo el cierre de <b>" + etiqueta(VIENDO) + "</b>" + (it && it.guardado ? " (guardado el " + it.guardado + ")" : "") + ' · <a href="#" onclick="tshElegir(\'\');return false" style="color:#c0392b">volver al mes en curso</a>'
+              : (meses.length > 1 ? "Elegí un mes para ver cómo quedó su Trade Spend." : "El cierre de cada mes se guarda solo, todas las noches.")) + "</span>";
+    document.getElementById("tshSel").onchange = function(){ elegir(this.value); };
+  }
+  function lista(){
+    fetch("ts_hist/index.json?v=" + Date.now(), {cache: "no-store"}).then(function(r){ return r.ok ? r.json() : []; }).catch(function(){ return []; })
+      .then(function(j){ LISTA = Array.isArray(j) ? j : (j && j.meses) || []; barra(); });
+  }
+  function init(){
+    if(!document.getElementById("supViewTrade") || !vivo()){ setTimeout(init, 800); return; }
+    lista();
+  }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();
+
+</script>
+<!--TSH:FIN-->
 </body>
 </html>
